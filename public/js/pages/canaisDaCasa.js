@@ -45,6 +45,7 @@ const SITUACOES = {
   incompleta: ["Incompleto", "etiqueta-alerta"],
   falta_testar: ["Falta testar", "etiqueta-alerta"],
   ativa: ["Ativo", "etiqueta-ok"],
+  nao_conectado: ["Não conectado na Meta", "etiqueta-alerta"],
 };
 
 /** O celular de quem implanta, lembrado neste navegador para os testes. */
@@ -221,7 +222,9 @@ export async function canaisDaCasa(raiz, ctx) {
         ? "Consultando…"
         : oficial.ativa
           ? `${oficial.telefone} (oficial) · parabéns, pesquisa, mensagens em massa`
-          : avisos?.status === "conectado"
+          : oficial.situacao === "nao_conectado"
+            ? `${oficial.telefone} (oficial) não está conectado na Meta · falta ativar com o PIN`
+            : avisos?.status === "conectado"
             ? "Sem o oficial: o parabéns sai pelo número de avisos, com texto simples"
             : "Sem número para enviar",
       ok: Boolean(oficial?.ativa),
@@ -265,7 +268,9 @@ export async function canaisDaCasa(raiz, ctx) {
     linhas[2].acao =
       oficial === null || oficial.ativa
         ? null
-        : el("a", { classe: "btn btn-peq", target: "_blank", rel: "noopener", href: linkDoSuporte("Quero ligar o número oficial para aniversário e campanhas."), texto: "Pedir à Brasa Food" });
+        : oficial.situacao === "nao_conectado"
+          ? el("button", { classe: "btn btn-primario btn-peq", type: "button", texto: "Ativar número", onclick: () => abrirGaveta("oficial") })
+          : el("a", { classe: "btn btn-peq", target: "_blank", rel: "noopener", href: linkDoSuporte("Quero ligar o número oficial para aniversário e campanhas."), texto: "Pedir à Brasa Food" });
     linhas[3].canal = "instagram";
     linhas[3].gaveta = "instagram";
     linhas[3].acao =
@@ -772,6 +777,12 @@ export async function canaisDaCasa(raiz, ctx) {
         ? "Dados preenchidos. Clique em “Testar e ativar” para a Meta confirmar o número e começar a entregar as mensagens."
         : "Parabéns de aniversário, convite da pesquisa e mensagens em massa saem pelo número oficial da Meta: sem QR, sem computador ligado e sem risco de banimento.";
 
+    // Como a Meta vê o número agora. Token e IDs certos não bastam: o número
+    // precisa estar ATIVADO na API (PIN de 6 dígitos), senão a BM mostra
+    // "Não conectado" e nada chega nem sai — e esta tela dizia "Ativo".
+    const blocoNaMeta = el("div");
+    const etiquetaDaSituacao = etiqueta(rotulo, variante);
+
     limpar(areaOficial).append(
       el("section", { classe: "cartao formulario" }, [
         el("div", { classe: "cabecalho-secao" }, [
@@ -779,8 +790,9 @@ export async function canaisDaCasa(raiz, ctx) {
             el("h2", { texto: "Aniversário e campanhas" }),
             el("p", { classe: "muted", texto: descricao }),
           ]),
-          etiqueta(rotulo, variante),
+          etiquetaDaSituacao,
         ]),
+        blocoNaMeta,
 
         conexao.situacao === "ativa" && !conexao.agent_slug
           ? el("p", {
@@ -891,6 +903,88 @@ export async function canaisDaCasa(raiz, ctx) {
           }),
         ]),
       ].filter(Boolean)),
+    );
+
+    if (conexao.tem_token && conexao.phone_number_id) void conferirNaMeta(blocoNaMeta, etiquetaDaSituacao);
+  }
+
+  /** Pergunta à Meta se o número está ativo e, se não estiver, oferece ativar com o PIN. */
+  async function conferirNaMeta(bloco, etiquetaDaSituacao) {
+    let meta;
+    try {
+      meta = await get(`/v1/venues/${encodeURIComponent(ctx.venue)}/whatsapp-oficial/na-meta`);
+    } catch {
+      return; // Servidor antigo ou Meta fora: a tela segue como estava.
+    }
+
+    const avisoDoNome = meta.conectado && !meta.nome_aprovado
+      ? el("p", {
+          classe: "muted",
+          style: "margin-top:8px",
+          texto: "O nome de exibição ainda não foi aprovado pela Meta. Até lá, o número envia para no máximo 250 pessoas por dia.",
+        })
+      : null;
+
+    if (meta.conectado) {
+      limpar(bloco).append(...[avisoDoNome].filter(Boolean));
+      return;
+    }
+
+    // Não está conectado: a etiqueta não pode dizer "Ativo".
+    etiquetaDaSituacao.replaceWith(etiqueta(...SITUACOES.nao_conectado));
+    if (retrato.oficial) {
+      retrato.oficial.ativa = false;
+      retrato.oficial.situacao = "nao_conectado";
+      desenharResumo();
+    }
+
+    const campoPin = el("input", {
+      type: "password",
+      inputmode: "numeric",
+      autocomplete: "off",
+      maxlength: "6",
+      placeholder: "6 números",
+      style: "max-width:160px",
+      "aria-label": "PIN da verificação em duas etapas",
+    });
+    const botao = el("button", {
+      classe: "btn btn-primario",
+      type: "button",
+      texto: "Ativar número",
+      onclick: async () => {
+        const pin = campoPin.value.replace(/\D/g, "");
+        if (pin.length !== 6) {
+          avisar("O PIN tem 6 números.", "erro");
+          campoPin.focus();
+          return;
+        }
+        botao.disabled = true;
+        botao.textContent = "Ativando…";
+        try {
+          const r = await post(`/v1/venues/${encodeURIComponent(ctx.venue)}/whatsapp-oficial/ativar`, { pin });
+          campoPin.value = "";
+          avisar(r.conectado ? "Número ativado. A Meta já mostra como conectado." : `A Meta aceitou o PIN, mas ainda mostra ${r.status ?? "sem situação"}. Confira em alguns minutos.`, r.conectado ? "ok" : "alerta");
+          await desenharOficial();
+        } catch (err) {
+          avisar(err.message, "erro");
+          botao.disabled = false;
+          botao.textContent = "Ativar número";
+        }
+      },
+    });
+
+    limpar(bloco).append(
+      el("div", { classe: "aviso aviso-alerta", style: "margin-top:12px" }, [
+        el("strong", { texto: `A Meta mostra este número como não conectado${meta.status ? ` (${meta.status})` : ""}.` }),
+        el("p", {
+          style: "margin:6px 0 10px",
+          texto:
+            "Os dados estão certos, mas falta ativar o número na Meta. Enquanto isso nada chega nem sai por ele. " +
+            "Digite o PIN de 6 números da verificação em duas etapas. Se não souber, crie um na BM: Gerenciador do WhatsApp → Números de telefone → o número → Verificação em duas etapas. " +
+            "O PIN vai direto para a Meta e não fica guardado aqui.",
+        }),
+        el("div", { classe: "linha-campos" }, [campoPin, botao]),
+      ]),
     );
   }
 

@@ -539,6 +539,8 @@ import {
   prontaParaEnviar,
   salvarConexao,
   testarESalvar,
+  numeroNaMeta,
+  ativarNumero,
 } from "./whatsappOficial.js";
 import {
   ErroDeDisparo,
@@ -4619,6 +4621,24 @@ async function roteasApi(
         inscrita: r.inscrita,
         conexao: conexaoParaOPainel(r.conexao),
       });
+    }
+
+    // GET /v1/venues/:slug/whatsapp-oficial/na-meta — como a Meta vê o número
+    // agora (CONNECTED ou não). Token e IDs certos não bastam: o número precisa
+    // estar ativado na API, e é isso que a BM chama de "Não conectado".
+    if (metodo === "GET" && recurso === "whatsapp-oficial" && p[3] === "na-meta" && p.length === 4) {
+      const chave = await exigirChave(req, "reservations:read");
+      const venue = await findVenueBySlugInOrg(chave.org_id, slug);
+      return ok(res, await comErroDaConexao(async () => numeroNaMeta(await conexaoDaCasa(venue))));
+    }
+
+    // POST /v1/venues/:slug/whatsapp-oficial/ativar { pin } — ativa o número
+    // na API com o PIN da verificação em duas etapas. O PIN não é guardado.
+    if (metodo === "POST" && recurso === "whatsapp-oficial" && p[3] === "ativar" && p.length === 4) {
+      const chave = await exigirChave(req, "reservations:write");
+      const venue = await findVenueBySlugInOrg(chave.org_id, slug);
+      const corpo = (await lerJson(req)) as { pin?: unknown };
+      return ok(res, await comErroDaConexao(async () => ativarNumero(await conexaoDaCasa(venue), corpo?.pin)));
     }
 
     // GET /v1/venues/:slug/whatsapp-oficial/modelos — os modelos aprovados

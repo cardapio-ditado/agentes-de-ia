@@ -384,6 +384,90 @@ export async function testarConexao(c: ConexaoOficial): Promise<ResultadoDoTeste
   };
 }
 
+// ============================================================
+// Número ativo na API — o passo que a BM não mostra
+// ============================================================
+
+/**
+ * Como a Meta vê o número AGORA. Token e IDs certos não bastam: o número
+ * também precisa ser ativado na API (o "register", com o PIN de seis
+ * dígitos da verificação em duas etapas). Sem isso a BM mostra "Não
+ * conectado", nada chega e nada sai — e o teste antigo dizia "ativa". Foi
+ * assim que o número oficial do Ditado ficou parado de 28/09 a 01/12/2026.
+ */
+export interface NumeroNaMeta {
+  /** CONNECTED, DISCONNECTED, PENDING, FLAGGED, RESTRICTED, BANNED… */
+  status: string | null;
+  conectado: boolean;
+  /** O nome de exibição já foi aprovado? Sem aprovação o limite fica baixo. */
+  nome_aprovado: boolean;
+  limite: string | null;
+  qualidade: string | null;
+}
+
+export function lerNumeroNaMeta(bruto: {
+  status?: string;
+  name_status?: string;
+  messaging_limit_tier?: string;
+  quality_rating?: string;
+}): NumeroNaMeta {
+  const status = bruto.status ? String(bruto.status).toUpperCase() : null;
+  return {
+    status,
+    conectado: status === "CONNECTED",
+    nome_aprovado: bruto.name_status === "APPROVED",
+    limite: bruto.messaging_limit_tier ?? null,
+    qualidade: bruto.quality_rating ?? null,
+  };
+}
+
+export async function numeroNaMeta(c: ConexaoOficial): Promise<NumeroNaMeta> {
+  if (!prontaParaEnviar(c)) throw new ErroDaConexao(400, "Preencha o token e o ID do telefone antes.");
+  const r = await graph<{ status?: string; name_status?: string; messaging_limit_tier?: string; quality_rating?: string }>(
+    `${c.phone_number_id}?fields=status,name_status,messaging_limit_tier,quality_rating`,
+    c.token,
+  );
+  if (r.error) throw new ErroDaConexao(400, explicarErroDaMeta(r.error, "telefone"));
+  return lerNumeroNaMeta(r);
+}
+
+/** Seis dígitos, nada mais: é o formato que a Meta aceita no register. */
+export function pinValido(pin: unknown): pin is string {
+  return typeof pin === "string" && /^\d{6}$/.test(pin);
+}
+
+/** Os erros do register, em português de quem está na frente da tela. */
+export function explicarErroDaAtivacao(erro: { code?: number; message?: string } | null | undefined): string {
+  const code = erro?.code;
+  if (code === 133005) {
+    return "O PIN não confere com o da verificação em duas etapas deste número. Confira na BM (Gerenciador do WhatsApp → o número → Verificação em duas etapas) ou troque o PIN lá e tente de novo.";
+  }
+  if (code === 133006) {
+    return "A Meta pede para verificar o número de novo (código por SMS ou ligação) antes de ativar. Faça isso no Gerenciador do WhatsApp e tente de novo.";
+  }
+  if (code === 133016 || code === 133009 || code === 4 || code === 80007) {
+    return "Muitas tentativas seguidas. A Meta bloqueou por um tempo; tente de novo daqui a algumas horas.";
+  }
+  if (code === 133010) return "Este número não está cadastrado na conta do WhatsApp Business. Confira o ID do telefone.";
+  if (code === 190 || code === 10 || code === 200 || code === 100) return explicarErroDaMeta(erro, "telefone");
+  return erro?.message ? `A Meta respondeu: ${erro.message}` : "A Meta não respondeu como esperado.";
+}
+
+/**
+ * Ativa o número na API com o PIN. O PIN vai direto para a Meta e não é
+ * guardado em lugar nenhum: serve uma vez, e é segredo do dono do número.
+ */
+export async function ativarNumero(c: ConexaoOficial, pin: unknown): Promise<NumeroNaMeta> {
+  if (!prontaParaEnviar(c)) throw new ErroDaConexao(400, "Preencha o token e o ID do telefone antes.");
+  if (!pinValido(pin)) throw new ErroDaConexao(400, "O PIN tem 6 números, sem espaço nem traço.");
+  const r = await graph<{ success?: boolean }>(`${c.phone_number_id}/register`, c.token, "POST", {
+    messaging_product: "whatsapp",
+    pin,
+  });
+  if (r.error || r.success !== true) throw new ErroDaConexao(400, explicarErroDaAtivacao(r.error));
+  return numeroNaMeta(c);
+}
+
 /** Testa e grava o resultado: é o botão "Testar e ativar". */
 export async function testarESalvar(venue: { id: string; slug: string }): Promise<ResultadoDoTeste & { conexao: ConexaoOficial }> {
   const atual = await conexaoDaCasa(venue);

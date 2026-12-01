@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   conexaoVazia,
+  explicarErroDaAtivacao,
   explicarErroDaMeta,
   faltaOQue,
+  lerNumeroNaMeta,
+  pinValido,
   mascarar,
   mesclar,
   paraOPainel,
@@ -90,4 +93,27 @@ test("o erro da Meta vira uma frase que diz o que conferir", () => {
   assert.match(explicarErroDaMeta({ code: 10, message: "Application does not have permission" }, "conta"), /permiss/i);
   assert.match(explicarErroDaMeta({ message: "Algo inesperado" }, "conta"), /Algo inesperado/);
   assert.match(explicarErroDaMeta(undefined, "conta"), /não respondeu/);
+});
+
+test("número ativo na Meta: só CONNECTED conta como conectado", () => {
+  assert.equal(lerNumeroNaMeta({ status: "CONNECTED", name_status: "APPROVED" }).conectado, true);
+  const parado = lerNumeroNaMeta({ status: "DISCONNECTED", name_status: "AVAILABLE_WITHOUT_REVIEW", messaging_limit_tier: "TIER_250" });
+  assert.equal(parado.conectado, false);
+  assert.equal(parado.nome_aprovado, false);
+  assert.equal(parado.limite, "TIER_250");
+  assert.equal(lerNumeroNaMeta({}).status, null);
+});
+
+test("ativar número: o PIN tem seis números e nada mais", () => {
+  assert.equal(pinValido("123456"), true);
+  assert.equal(pinValido("12345"), false);
+  assert.equal(pinValido("123 456"), false);
+  assert.equal(pinValido(123456), false);
+});
+
+test("ativar número: explica os erros da Meta", () => {
+  assert.match(explicarErroDaAtivacao({ code: 133005 }), /PIN não confere/);
+  assert.match(explicarErroDaAtivacao({ code: 133016 }), /Muitas tentativas/);
+  assert.match(explicarErroDaAtivacao({ code: 190 }), /token/);
+  assert.match(explicarErroDaAtivacao({ message: "outra coisa" }), /outra coisa/);
 });
