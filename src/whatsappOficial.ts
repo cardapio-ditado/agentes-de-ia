@@ -328,7 +328,7 @@ export interface ResultadoDoTeste {
   inscrita: boolean;
 }
 
-type RespostaDaMeta<T> = T & { error?: { code?: number; message?: string; error_subcode?: number } };
+type RespostaDaMeta<T> = T & { error?: { code?: number; message?: string; error_subcode?: number; error_user_msg?: string } };
 
 async function graph<T>(
   caminho: string,
@@ -443,7 +443,7 @@ export function explicarErroDaAtivacao(erro: { code?: number; message?: string }
     return "O PIN não confere com o da verificação em duas etapas deste número. Confira na BM (Gerenciador do WhatsApp → o número → Verificação em duas etapas) ou troque o PIN lá e tente de novo.";
   }
   if (code === 133006) {
-    return "A Meta pede para verificar o número de novo (código por SMS ou ligação) antes de ativar. Faça isso no Gerenciador do WhatsApp e tente de novo.";
+    return "A Meta pede para confirmar que o número é seu antes de ativar: peça o código por SMS ou ligação logo abaixo.";
   }
   if (code === 133016 || code === 133009 || code === 4 || code === 80007) {
     return "Muitas tentativas seguidas. A Meta bloqueou por um tempo; tente de novo daqui a algumas horas.";
@@ -464,8 +464,47 @@ export async function ativarNumero(c: ConexaoOficial, pin: unknown): Promise<Num
     messaging_product: "whatsapp",
     pin,
   });
-  if (r.error || r.success !== true) throw new ErroDaConexao(400, explicarErroDaAtivacao(r.error));
+  // 409 = "falta verificar o número": a tela mostra o passo do código.
+  if (r.error || r.success !== true) throw new ErroDaConexao(r.error?.code === 133006 ? 409 : 400, explicarErroDaAtivacao(r.error));
   return numeroNaMeta(c);
+}
+
+/** Os erros do pedido e da conferência do código de verificação. */
+export function explicarErroDoCodigo(erro: { code?: number; message?: string; error_user_msg?: string } | null | undefined): string {
+  const code = erro?.code;
+  if (code === 136024 || code === 136025 || code === 4 || code === 80007 || /too many|limit/i.test(erro?.message ?? "")) {
+    return "Muitos pedidos de código seguidos. A Meta bloqueou por um tempo; tente de novo daqui a algumas horas.";
+  }
+  if (code === 136023 || /code.*(invalid|incorrect|wrong)|invalid.*code/i.test(erro?.message ?? "")) {
+    return "Código errado ou vencido. Confira os 6 números ou peça um código novo.";
+  }
+  if (code === 190 || code === 10 || code === 200 || code === 100) return explicarErroDaMeta(erro, "telefone");
+  const texto = erro?.error_user_msg || erro?.message;
+  return texto ? `A Meta respondeu: ${texto}` : "A Meta não respondeu como esperado.";
+}
+
+export type JeitoDoCodigo = "SMS" | "VOICE";
+
+/** Pede à Meta o código de verificação, por SMS ou ligação, para o próprio número. */
+export async function pedirCodigo(c: ConexaoOficial, jeito: unknown): Promise<{ jeito: JeitoDoCodigo }> {
+  if (!prontaParaEnviar(c)) throw new ErroDaConexao(400, "Preencha o token e o ID do telefone antes.");
+  const metodo: JeitoDoCodigo = jeito === "VOICE" ? "VOICE" : "SMS";
+  const r = await graph<{ success?: boolean }>(`${c.phone_number_id}/request_code`, c.token, "POST", {
+    code_method: metodo,
+    language: "pt_BR",
+  });
+  if (r.error || r.success !== true) throw new ErroDaConexao(400, explicarErroDoCodigo(r.error));
+  return { jeito: metodo };
+}
+
+/** Confere o código que chegou no número. Não é guardado. */
+export async function conferirCodigo(c: ConexaoOficial, codigo: unknown): Promise<{ verificado: true }> {
+  if (!prontaParaEnviar(c)) throw new ErroDaConexao(400, "Preencha o token e o ID do telefone antes.");
+  const limpo = typeof codigo === "string" ? codigo.replace(/\D/g, "") : "";
+  if (limpo.length !== 6) throw new ErroDaConexao(400, "O código tem 6 números.");
+  const r = await graph<{ success?: boolean }>(`${c.phone_number_id}/verify_code`, c.token, "POST", { code: limpo });
+  if (r.error || r.success !== true) throw new ErroDaConexao(400, explicarErroDoCodigo(r.error));
+  return { verificado: true };
 }
 
 /** Testa e grava o resultado: é o botão "Testar e ativar". */

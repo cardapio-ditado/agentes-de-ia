@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   conexaoVazia,
   explicarErroDaAtivacao,
+  explicarErroDoCodigo,
   explicarErroDaMeta,
   faltaOQue,
   lerNumeroNaMeta,
@@ -116,4 +117,10 @@ test("ativar número: explica os erros da Meta", () => {
   assert.match(explicarErroDaAtivacao({ code: 133016 }), /Muitas tentativas/);
   assert.match(explicarErroDaAtivacao({ code: 190 }), /token/);
   assert.match(explicarErroDaAtivacao({ message: "outra coisa" }), /outra coisa/);
+});
+
+test("código de verificação: explica os erros da Meta", () => {
+  assert.match(explicarErroDoCodigo({ code: 136025 }), /Muitos pedidos/);
+  assert.match(explicarErroDoCodigo({ code: 136023 }), /Código errado/);
+  assert.match(explicarErroDoCodigo({ code: 1, error_user_msg: "Número fixo não recebe SMS" }), /Número fixo/);
 });

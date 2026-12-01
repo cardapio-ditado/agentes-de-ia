@@ -541,6 +541,8 @@ import {
   testarESalvar,
   numeroNaMeta,
   ativarNumero,
+  pedirCodigo,
+  conferirCodigo,
 } from "./whatsappOficial.js";
 import {
   ErroDeDisparo,
@@ -4639,6 +4641,21 @@ async function roteasApi(
       const venue = await findVenueBySlugInOrg(chave.org_id, slug);
       const corpo = (await lerJson(req)) as { pin?: unknown };
       return ok(res, await comErroDaConexao(async () => ativarNumero(await conexaoDaCasa(venue), corpo?.pin)));
+    }
+
+    // POST /v1/venues/:slug/whatsapp-oficial/codigo { jeito: "SMS"|"VOICE" } —
+    // pede à Meta o código de verificação do número. Com { codigo }, confere.
+    if (metodo === "POST" && recurso === "whatsapp-oficial" && p[3] === "codigo" && p.length === 4) {
+      const chave = await exigirChave(req, "reservations:write");
+      const venue = await findVenueBySlugInOrg(chave.org_id, slug);
+      const corpo = (await lerJson(req)) as { jeito?: unknown; codigo?: unknown };
+      const conexao = await conexaoDaCasa(venue);
+      return ok(
+        res,
+        await comErroDaConexao<Record<string, unknown>>(() =>
+          corpo?.codigo !== undefined ? conferirCodigo(conexao, corpo.codigo) : pedirCodigo(conexao, corpo?.jeito),
+        ),
+      );
     }
 
     // GET /v1/venues/:slug/whatsapp-oficial/modelos — os modelos aprovados

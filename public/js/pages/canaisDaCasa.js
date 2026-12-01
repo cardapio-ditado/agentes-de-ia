@@ -905,11 +905,11 @@ export async function canaisDaCasa(raiz, ctx) {
       ].filter(Boolean)),
     );
 
-    if (conexao.tem_token && conexao.phone_number_id) void conferirNaMeta(blocoNaMeta, etiquetaDaSituacao);
+    if (conexao.tem_token && conexao.phone_number_id) void conferirNaMeta(blocoNaMeta, etiquetaDaSituacao, conexao.telefone);
   }
 
   /** Pergunta à Meta se o número está ativo e, se não estiver, oferece ativar com o PIN. */
-  async function conferirNaMeta(bloco, etiquetaDaSituacao) {
+  async function conferirNaMeta(bloco, etiquetaDaSituacao, telefone) {
     let meta;
     try {
       meta = await get(`/v1/venues/${encodeURIComponent(ctx.venue)}/whatsapp-oficial/na-meta`);
@@ -966,12 +966,95 @@ export async function canaisDaCasa(raiz, ctx) {
           avisar(r.conectado ? "Número ativado. A Meta já mostra como conectado." : `A Meta aceitou o PIN, mas ainda mostra ${r.status ?? "sem situação"}. Confira em alguns minutos.`, r.conectado ? "ok" : "alerta");
           await desenharOficial();
         } catch (err) {
-          avisar(err.message, "erro");
           botao.disabled = false;
           botao.textContent = "Ativar número";
+          // 409: a Meta quer o código de verificação antes. O PIN fica no
+          // campo: depois do código, a ativação segue com ele.
+          if (err instanceof ErroApi && err.status === 409) {
+            mostrarPassoDoCodigo();
+            return;
+          }
+          avisar(err.message, "erro");
         }
       },
     });
+
+    // O passo do código: a Meta liga ou manda SMS para o próprio número.
+    const passoDoCodigo = el("div", { hidden: true, style: "margin-top:14px;padding-top:12px;border-top:1px solid var(--borda, rgba(0,0,0,.1))" });
+    const urlDoCodigo = `/v1/venues/${encodeURIComponent(ctx.venue)}/whatsapp-oficial/codigo`;
+
+    function mostrarPassoDoCodigo() {
+      const campoCodigo = el("input", {
+        inputmode: "numeric",
+        autocomplete: "one-time-code",
+        maxlength: "7",
+        placeholder: "Código de 6 números",
+        style: "max-width:200px",
+        "aria-label": "Código de verificação da Meta",
+      });
+      const confirmar = el("button", {
+        classe: "btn btn-primario",
+        type: "button",
+        texto: "Confirmar e ativar",
+        onclick: async () => {
+          const codigo = campoCodigo.value.replace(/\D/g, "");
+          const pin = campoPin.value.replace(/\D/g, "");
+          if (codigo.length !== 6) {
+            avisar("O código tem 6 números.", "erro");
+            campoCodigo.focus();
+            return;
+          }
+          if (pin.length !== 6) {
+            avisar("Digite também o PIN de 6 números, no campo de cima.", "erro");
+            campoPin.focus();
+            return;
+          }
+          confirmar.disabled = true;
+          confirmar.textContent = "Confirmando…";
+          try {
+            await post(urlDoCodigo, { codigo });
+            const r = await post(`/v1/venues/${encodeURIComponent(ctx.venue)}/whatsapp-oficial/ativar`, { pin });
+            campoPin.value = "";
+            avisar(r.conectado ? "Número verificado e ativado. A Meta já mostra como conectado." : `Número verificado. A Meta ainda mostra ${r.status ?? "sem situação"}; confira em alguns minutos.`, r.conectado ? "ok" : "alerta");
+            await desenharOficial();
+          } catch (err) {
+            avisar(err.message, "erro");
+            confirmar.disabled = false;
+            confirmar.textContent = "Confirmar e ativar";
+          }
+        },
+      });
+      const formularioDoCodigo = el("div", { classe: "linha-campos", hidden: true, style: "margin-top:10px" }, [campoCodigo, confirmar]);
+
+      const pedir = (jeito) => async (e) => {
+        const botoes = [...e.target.parentElement.querySelectorAll("button")];
+        botoes.forEach((b) => (b.disabled = true));
+        try {
+          await post(urlDoCodigo, { jeito });
+          avisar(jeito === "VOICE" ? "Pedido feito: a Meta vai ligar para o número e falar o código." : "Pedido feito: o código vai chegar por SMS no número.", "ok");
+          formularioDoCodigo.hidden = false;
+          campoCodigo.focus();
+        } catch (err) {
+          avisar(err.message, "erro");
+        } finally {
+          botoes.forEach((b) => (b.disabled = false));
+        }
+      };
+
+      limpar(passoDoCodigo).append(
+        el("strong", { texto: "Antes, a Meta quer confirmar que o número é seu." }),
+        el("p", {
+          style: "margin:6px 0 10px",
+          texto: `Ela manda um código de 6 números para ${telefone ?? "o número"}. Se for telefone fixo, escolha ligação: atenda e anote o código que a gravação falar. Quem estiver perto desse telefone precisa atender.`,
+        }),
+        el("div", { classe: "linha-campos" }, [
+          el("button", { classe: "btn", type: "button", texto: "Receber por ligação", onclick: pedir("VOICE") }),
+          el("button", { classe: "btn", type: "button", texto: "Receber por SMS", onclick: pedir("SMS") }),
+        ]),
+        formularioDoCodigo,
+      );
+      passoDoCodigo.hidden = false;
+    }
 
     limpar(bloco).append(
       el("div", { classe: "aviso aviso-alerta", style: "margin-top:12px" }, [
@@ -980,10 +1063,11 @@ export async function canaisDaCasa(raiz, ctx) {
           style: "margin:6px 0 10px",
           texto:
             "Os dados estão certos, mas falta ativar o número na Meta. Enquanto isso nada chega nem sai por ele. " +
-            "Digite o PIN de 6 números da verificação em duas etapas. Se não souber, crie um na BM: Gerenciador do WhatsApp → Números de telefone → o número → Verificação em duas etapas. " +
+            "Digite o PIN de 6 números da verificação em duas etapas. Se o número nunca teve PIN, invente um agora e anote: ele passa a ser o PIN do número. " +
             "O PIN vai direto para a Meta e não fica guardado aqui.",
         }),
         el("div", { classe: "linha-campos" }, [campoPin, botao]),
+        passoDoCodigo,
       ]),
     );
   }
