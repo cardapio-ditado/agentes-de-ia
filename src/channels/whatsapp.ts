@@ -14,6 +14,7 @@ import { runAgent } from "../agent.js";
 import { PlanoBloqueadoError } from "../pontos.js";
 import { longoDemais, transcreverAudio, transcricaoConfigurada } from "../transcrever.js";
 import { venueDoConector, type PapelWhatsapp } from "../ponteWhatsapp.js";
+import { versaoDoWhatsappWeb } from "./versaoWhatsappWeb.js";
 import { db } from "../supabase.js";
 import {
   inserirAvisos,
@@ -189,6 +190,11 @@ let venueIdDoConector: string | null = null;
  * Sobe o conector e mantém a conexão. Reconecta sozinho, exceto quando a
  * sessão foi encerrada no celular — aí é preciso parear de novo.
  */
+/** Código da última queda: um 405 pede versão nova na próxima tentativa. */
+let ultimoCodigoDeQueda: number | null = null;
+/** Quedas desde a última conexão boa, para espaçar as tentativas. */
+let quedasSeguidas = 0;
+
 export async function iniciarWhatsapp(opcoes: OpcoesWhatsapp): Promise<void> {
   parando = false;
   const papel = opcoes.papel ?? "agente";
@@ -204,7 +210,12 @@ export async function iniciarWhatsapp(opcoes: OpcoesWhatsapp): Promise<void> {
   estado.papel = papel;
   if (opcoes.venueId) venueIdDoConector = opcoes.venueId;
 
+  // Versão perguntada ao WhatsApp Web, não a que veio no pacote: a do pacote
+  // envelhece e o WhatsApp passa a recusar tudo com 405 (ver versaoWhatsappWeb).
+  const versao = await versaoDoWhatsappWeb({ forcarNova: ultimoCodigoDeQueda === 405 });
+
   socket = makeWASocket({
+    version: versao,
     auth: state,
     // O QR vai para o painel; imprimir no terminal aqui poluiria o log.
     printQRInTerminal: false,
@@ -239,6 +250,8 @@ async function aoAtualizarConexao(
   }
 
   if (connection === "open") {
+    quedasSeguidas = 0;
+    ultimoCodigoDeQueda = null;
     estado.status = "conectado";
     estado.qr = null;
     estado.ultimoErro = null;
@@ -258,6 +271,7 @@ async function aoAtualizarConexao(
   if (connection === "close") {
     const codigo = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
     const deslogado = codigo === DisconnectReason.loggedOut;
+    ultimoCodigoDeQueda = codigo ?? null;
 
     estado.status = "desconectado";
     estado.ultimoErro = lastDisconnect?.error?.message ?? null;
@@ -286,8 +300,12 @@ async function aoAtualizarConexao(
       return;
     }
 
-    console.warn(`[whatsapp] conexão caiu (${codigo ?? "?"}). Reconectando em 3s…`);
-    setTimeout(() => void iniciarWhatsapp(opcoes), 3000);
+    // 405 seguido é o WhatsApp recusando a conexão: insistir a cada 3s por
+    // horas não ajuda e pode chamar atenção. Espera cresce até 1 minuto.
+    quedasSeguidas += 1;
+    const espera = codigo === 405 ? Math.min(60_000, 3000 * quedasSeguidas) : 3000;
+    console.warn(`[whatsapp] conexão caiu (${codigo ?? "?"}). Reconectando em ${Math.round(espera / 1000)}s…`);
+    setTimeout(() => void iniciarWhatsapp(opcoes), espera);
   }
 }
 
