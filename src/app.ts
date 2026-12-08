@@ -364,6 +364,7 @@ import { db } from "./supabase.js";
 import { rodarCiclo } from "./ciclos.js";
 import { chamadaLocal } from "./origemLocal.js";
 import { LIMITES_DURAVEIS, type LimiteDuravel } from "./limiteDeRitmo.js";
+import { agendaOcupada, criarBriefing, ErroDoBriefing } from "./marcaPronta.js";
 import {
   PedidoInvalido,
   chaveDoLinkConfere,
@@ -1116,6 +1117,20 @@ async function comErroDoFinanceiro<T>(acao: () => Promise<T>): Promise<T> {
   } catch (e) {
     if (e instanceof ErroDoFinanceiro) {
       const codigo = e.status === 404 ? "not_found" : e.status === 503 ? "migracao_pendente" : e.status === 409 ? "conflito" : "invalid_request";
+      throw erro(e.status, codigo, e.message);
+    }
+    throw e;
+  }
+}
+
+/** O mesmo corredor do RH, para o briefing da Marca Pronta (src/marcaPronta.ts). */
+async function comErroDoBriefing<T>(acao: () => Promise<T>): Promise<T> {
+  try {
+    return await acao();
+  } catch (e) {
+    if (e instanceof ErroDoBriefing) {
+      const codigo =
+        e.status === 409 ? "conflito" : e.status === 503 ? "migracao_pendente" : e.status >= 500 ? "internal_error" : "invalid_request";
       throw erro(e.status, codigo, e.message);
     }
     throw e;
@@ -6388,6 +6403,29 @@ async function roteasApi(
     if (metodo === "POST") {
       const corpo = (await lerJson(req)) as Record<string, unknown>;
       return ok(res, await comErroDoRh(() => responderClima({ token, enps: corpo.enps, notas: corpo.notas, comentario: corpo.comentario })));
+    }
+  }
+
+  // ---- Marca Pronta: o briefing da call (/marca/briefing) ----
+  // Sem chave de API: quem abre é o cliente que comprou a call, pelo link
+  // que recebeu no WhatsApp. Por aqui se LÊ só quais horários estão tomados
+  // (sem nome de ninguém) e se GRAVA um briefing — as respostas, a reserva
+  // do horário e os endereços assinados para os arquivos subirem direto
+  // para a pasta do cliente no balde (ver src/marcaPronta.ts).
+  if (p[0] === "marca-pronta" && p.length === 2) {
+    if (metodo === "GET" && p[1] === "agenda") {
+      return ok(res, { ocupados: await comErroDoBriefing(() => agendaOcupada()) });
+    }
+    if (metodo === "POST" && p[1] === "briefing") {
+      // Cada briefing abre uma pasta e assina até dezenas de endereços: é o
+      // limite que separa um cliente refazendo o envio de um script.
+      await exigirRitmo("Muitos envios seguidos. Espere alguns minutos e tente de novo.", [
+        LIMITES_DURAVEIS.briefingDaMarca,
+        ipDe(req),
+      ]);
+      const corpo = (await lerJson(req, 60_000)) as Record<string, unknown>;
+      if (String(corpo.site ?? "")) return ok(res, { ok: true }); // armadilha de robô
+      return ok(res, await comErroDoBriefing(() => criarBriefing(corpo)), 201);
     }
   }
 

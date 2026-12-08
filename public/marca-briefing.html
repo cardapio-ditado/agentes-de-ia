@@ -19,11 +19,17 @@
     <!--
       Formulário de pré-call da oferta Marca Pronta (/marca/briefing).
 
-      Não existe rota para receber estas respostas, de propósito — é a mesma
-      decisão da landing (ver /js/landing.js): guardar dado de gente pede
-      consentimento e um lugar seguro. Aqui as respostas viram uma mensagem
-      de WhatsApp, e os arquivos (logo, fotos, cardápio) seguem na mesma
-      conversa, que é onde o dono de bar já manda foto todo dia.
+      As respostas vão para /v1/marca-pronta/briefing (src/marcaPronta.ts),
+      que guarda tudo no banco, reserva o horário da call e abre a pasta do
+      cliente no balde "marca-pronta". Os arquivos sobem do navegador direto
+      para essa pasta, por endereço assinado — não passam pelo servidor.
+
+      Guardar dado de gente pede consentimento: por isso a caixa de
+      autorização é obrigatória, e a página de privacidade explica o que
+      fica guardado (/privacidade#marca-pronta).
+
+      Se o banco não responder, a página não trava o cliente: oferece mandar
+      as respostas pelo WhatsApp, como era antes.
 
       O rascunho fica só no aparelho de quem preenche (localStorage), para a
       pessoa não perder o que escreveu se for interrompida no meio.
@@ -201,36 +207,105 @@
         <fieldset class="mp-grupo">
           <legend>Os arquivos</legend>
           <p class="mp-grupo-texto">
-            Eles vão pelo WhatsApp, na mesma conversa, logo depois desta
-            mensagem. Marque o que você consegue mandar.
+            Escolha direto do celular ou do computador. Eles vão para uma pasta
+            só da sua casa. Vale JPG, PNG, WEBP, HEIC, SVG e PDF, até 25 MB
+            cada.
           </p>
-          <div class="mp-marcar">
-            <label><input type="checkbox" name="arquivos" value="logo" /><span>Logo, no melhor arquivo que tiver</span></label>
-            <label><input type="checkbox" name="arquivos" value="fotos" /><span>Pelo menos 10 fotos do lugar e dos pratos</span></label>
-            <label><input type="checkbox" name="arquivos" value="cardápio" /><span>Cardápio, em PDF ou foto</span></label>
-            <label><input type="checkbox" name="arquivos" value="artes antigas" /><span>Três ou quatro artes que você já postou</span></label>
+
+          <!-- Cada "gaveta" vira uma subpasta. O <input type="file"> fica
+               escondido dentro do botão; a lista embaixo é montada pelo JS,
+               que guarda os arquivos escolhidos (dá para escolher em várias
+               vezes e tirar um por um). -->
+          <div class="mp-gaveta" data-gaveta="logo" data-maximo="3">
+            <div class="mp-gaveta-topo">
+              <div>
+                <span class="mp-gaveta-nome">Logo</span>
+                <small>No melhor arquivo que tiver.</small>
+              </div>
+              <label class="mp-botao mp-botao-contorno mp-botao-p mp-gaveta-botao">
+                <input type="file" accept="image/*,.svg,.pdf,.heic,.heif" multiple />
+                Escolher
+              </label>
+            </div>
+            <ul class="mp-gaveta-lista"></ul>
           </div>
+
+          <div class="mp-gaveta" data-gaveta="fotos" data-maximo="20">
+            <div class="mp-gaveta-topo">
+              <div>
+                <span class="mp-gaveta-nome">Fotos do lugar e dos pratos</span>
+                <small>Umas 10, se tiver. Até 20.</small>
+              </div>
+              <label class="mp-botao mp-botao-contorno mp-botao-p mp-gaveta-botao">
+                <input type="file" accept="image/*,.heic,.heif" multiple />
+                Escolher
+              </label>
+            </div>
+            <ul class="mp-gaveta-lista"></ul>
+          </div>
+
+          <div class="mp-gaveta" data-gaveta="cardapio" data-maximo="5">
+            <div class="mp-gaveta-topo">
+              <div>
+                <span class="mp-gaveta-nome">Cardápio</span>
+                <small>Em PDF ou foto.</small>
+              </div>
+              <label class="mp-botao mp-botao-contorno mp-botao-p mp-gaveta-botao">
+                <input type="file" accept="image/*,application/pdf,.pdf,.heic,.heif" multiple />
+                Escolher
+              </label>
+            </div>
+            <ul class="mp-gaveta-lista"></ul>
+          </div>
+
+          <div class="mp-gaveta" data-gaveta="artes" data-maximo="8">
+            <div class="mp-gaveta-topo">
+              <div>
+                <span class="mp-gaveta-nome">Artes que você já postou</span>
+                <small>Três ou quatro, para eu ver de onde a gente parte.</small>
+              </div>
+              <label class="mp-botao mp-botao-contorno mp-botao-p mp-gaveta-botao">
+                <input type="file" accept="image/*,.heic,.heif" multiple />
+                Escolher
+              </label>
+            </div>
+            <ul class="mp-gaveta-lista"></ul>
+          </div>
+          <p class="mp-form-erro" id="mp-arquivos-erro" role="alert" hidden></p>
         </fieldset>
 
+        <!-- Armadilha de robô: gente não vê nem preenche este campo. -->
+        <input type="text" name="site" tabindex="-1" autocomplete="off" class="mp-armadilha" aria-hidden="true" />
+
+        <label class="mp-consentimento">
+          <input type="checkbox" name="consentimento" required />
+          <span>
+            Autorizo a Brasa Food a guardar estas respostas e arquivos para
+            preparar a minha call.
+            <a href="/privacidade#marca-pronta" target="_blank" rel="noopener">Como cuidamos disso</a>
+          </span>
+        </label>
+
         <p class="mp-form-erro" id="mp-form-erro" role="alert" hidden></p>
-        <button type="submit" class="mp-botao mp-form-enviar">Enviar pelo WhatsApp</button>
+        <button type="button" class="mp-botao mp-botao-contorno mp-form-plano-b" id="mp-plano-b" hidden>
+          Mandar as respostas pelo WhatsApp
+        </button>
+        <button type="submit" class="mp-botao mp-form-enviar" id="mp-enviar">Enviar briefing</button>
+        <p class="mp-form-andamento" id="mp-andamento" role="status" aria-live="polite" hidden></p>
         <p class="mp-form-nota">
-          O site não guarda suas respostas. Elas ficam só no seu aparelho até
-          você enviar, e seguem direto para o meu WhatsApp.
+          Suas respostas e arquivos ficam numa pasta só da sua casa, com acesso
+          restrito. Para apagar tudo, é só me pedir no WhatsApp.
         </p>
       </form>
 
       <!-- Aparece depois do envio. -->
       <section class="mp-enviado" id="mp-enviado" hidden tabindex="-1">
-        <h2 class="mp-h2">Abri o seu WhatsApp.</h2>
-        <p class="mp-lide">
-          Envie a mensagem que já está escrita. Depois, na mesma conversa, mande
-          os arquivos: <span id="mp-enviado-arquivos">logo, fotos e cardápio</span>.
-        </p>
+        <h2 class="mp-h2" id="mp-enviado-titulo">Recebi tudo.</h2>
+        <p class="mp-lide" id="mp-enviado-texto"></p>
+        <ul class="mp-enviado-falhas" id="mp-enviado-falhas" hidden></ul>
         <div class="mp-enviado-acoes">
-          <a class="mp-botao" id="mp-enviado-abrir" href="https://wa.me/5565981382139" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>
-          <button type="button" class="mp-botao mp-botao-contorno" id="mp-enviado-copiar">Copiar respostas</button>
-          <button type="button" class="mp-elo mp-botao-texto" id="mp-enviado-editar">Voltar e editar</button>
+          <a class="mp-botao" id="mp-enviado-abrir" href="https://wa.me/5565981382139" target="_blank" rel="noopener">Avisar no WhatsApp</a>
+          <button type="button" class="mp-botao mp-botao-contorno" id="mp-enviado-de-novo" hidden>Tentar de novo os que faltaram</button>
         </div>
         <p class="mp-form-nota" id="mp-enviado-status" role="status"></p>
       </section>

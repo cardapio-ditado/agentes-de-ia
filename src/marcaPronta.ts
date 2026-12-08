@@ -1,0 +1,402 @@
+import { randomUUID } from "node:crypto";
+import { db, ehMigracaoPendente } from "./supabase.js";
+
+/**
+ * MARCA PRONTA — o briefing da call e a pasta de cada cliente.
+ *
+ * A página /marca/briefing (public/marca-briefing.html) manda para cá as
+ * respostas de quem comprou a call. Este módulo:
+ *
+ *   1. guarda as respostas numa linha de `marca_pronta_briefings`;
+ *   2. reserva o horário da call — a reserva É a linha: o índice único
+ *      (call_dia, call_horario) recusa a segunda casa no mesmo horário;
+ *   3. abre a pasta do cliente no balde `marca-pronta`, deixa lá um
+ *      briefing.txt legível e devolve, para cada arquivo que o navegador
+ *      disse que ia mandar, um endereço assinado de envio.
+ *
+ * O ARQUIVO NÃO PASSA PELO SERVIDOR. A função na Vercel aceita corpo de até
+ * ~4,5 MB, e cardápio em PDF passa disso fácil. O navegador sobe direto para
+ * o balde pelo endereço assinado — que vale para um caminho só, um envio só.
+ *
+ * As funções puras (nomes, validação, texto) ficam separadas das que falam
+ * com o banco: são elas que os testes cobrem (marcaPronta.test.ts).
+ */
+
+export const BALDE_MARCA_PRONTA = "marca-pronta";
+const TABELA = "marca_pronta_briefings";
+
+/** A agenda vive no relógio de Cuiabá, onde a call acontece. */
+export const FUSO_DA_AGENDA = "America/Cuiaba";
+/** Até quando dá para marcar: a página mostra duas semanas; a folga é para o relógio do cliente. */
+const DIAS_A_FRENTE_NO_MAXIMO = 60;
+
+export const HORARIOS_DA_CALL = { T10: "das 10h às 12h", T16: "das 16h às 18h" } as const;
+export type HorarioDaCall = keyof typeof HORARIOS_DA_CALL;
+
+/** O mesmo limite do balde (ver a migração). */
+export const LIMITE_ARQUIVO_BYTES = 25 * 1024 * 1024;
+
+/** Quantos arquivos cabem em cada gaveta da pasta. */
+export const GAVETAS = { logo: 3, fotos: 20, cardapio: 5, artes: 8 } as const;
+export type Gaveta = keyof typeof GAVETAS;
+
+/** O que o balde aceita, e com que extensão o arquivo é guardado. */
+const EXTENSAO_POR_TIPO: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "image/svg+xml": "svg",
+  "application/pdf": "pdf",
+};
+
+/** Os campos de texto do formulário e o tamanho que cada um pode ter. */
+const CAMPOS_DE_TEXTO: Record<string, number> = {
+  casa: 60,
+  nome: 60,
+  cidade: 50,
+  instagram: 40,
+  tipo: 60,
+  ia: 20,
+  conta: 40,
+  logo: 40,
+  cores: 80,
+  palavras: 80,
+  quem: 30,
+  quantas: 30,
+  promocoes: 240,
+  programacao: 240,
+  datas: 200,
+  referencias: 200,
+  evitar: 200,
+  agenda: 100,
+};
+
+/** Como cada campo aparece no briefing.txt, na ordem em que aparece. */
+const ROTULOS: Array<[string, string]> = [
+  ["casa", "Casa"],
+  ["tipo", "Tipo de casa"],
+  ["cidade", "Cidade"],
+  ["nome", "Responsável"],
+  ["instagram", "Instagram"],
+  ["ia", "IA"],
+  ["conta", "Conta da IA"],
+  ["logo", "Logo"],
+  ["cores", "Cores"],
+  ["palavras", "Em três palavras"],
+  ["quem", "Quem faz as artes hoje"],
+  ["quantas", "Quantas artes"],
+  ["promocoes", "Promoções"],
+  ["programacao", "Programação"],
+  ["datas", "Datas"],
+  ["referencias", "Referências"],
+  ["evitar", "Não quer"],
+  ["agenda", "Outra opção de horário"],
+];
+
+export class ErroDoBriefing extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ErroDoBriefing";
+  }
+}
+
+export interface ArquivoPedido {
+  gaveta: Gaveta;
+  /** O nome que veio do aparelho do cliente — só para ele reconhecer na tela. */
+  nome: string;
+  tipo: string;
+  tamanho: number;
+}
+
+export interface CallEscolhida {
+  dia: string;
+  horario: HorarioDaCall;
+}
+
+export interface BriefingValidado {
+  respostas: Record<string, string>;
+  call: CallEscolhida | null;
+  arquivos: ArquivoPedido[];
+}
+
+export interface EnvioAssinado {
+  gaveta: Gaveta;
+  nome: string;
+  /** Onde o arquivo vai morar dentro do balde. */
+  caminho: string;
+  /** Endereço assinado para o PUT. `null` = não deu para assinar; a página avisa. */
+  url: string | null;
+}
+
+// ============================================================
+// Funções puras
+// ============================================================
+
+const limpo = (valor: unknown): string => (typeof valor === "string" ? valor.replace(/\s+/g, " ").trim() : "");
+
+/** "Bar do Zé & Cia." → "bar-do-ze-cia". Sem acento, sem espaço, sem ponto. */
+export function slugDaCasa(nome: string): string {
+  const slug = nome
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+  return slug || "casa";
+}
+
+/** A data de hoje (AAAA-MM-DD) no relógio da agenda. */
+export function hojeNaAgenda(agora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: FUSO_DA_AGENDA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(agora);
+}
+
+/**
+ * O nome da pasta do cliente: data + casa + começo do id.
+ *
+ * A data na frente deixa a listagem do balde em ordem de chegada; o pedaço
+ * do id separa duas casas de mesmo nome no mesmo dia.
+ */
+export function nomeDaPasta(casa: string, id: string, hoje: string): string {
+  return `${hoje}-${slugDaCasa(casa)}-${id.replace(/-/g, "").slice(0, 8)}`;
+}
+
+/**
+ * O nome com que o arquivo é guardado: a ordem na gaveta + o nome original
+ * saneado + a extensão que o TIPO manda (não a que veio no nome — "foto.pdf"
+ * que é JPEG fica .jpg).
+ */
+export function nomeNoBalde(indice: number, nomeOriginal: string, extensao: string): string {
+  const semExtensao = nomeOriginal.replace(/\.[a-z0-9]{1,5}$/i, "");
+  const base = slugDaCasa(semExtensao).slice(0, 40).replace(/-+$/g, "");
+  return `${String(indice).padStart(2, "0")}-${base === "casa" ? "arquivo" : base}.${extensao}`;
+}
+
+/** Os textos do formulário, cortados no tamanho de cada campo. Campo estranho é ignorado. */
+export function respostasDoCorpo(corpo: Record<string, unknown>): Record<string, string> {
+  const respostas: Record<string, string> = {};
+  for (const [campo, maximo] of Object.entries(CAMPOS_DE_TEXTO)) {
+    const valor = limpo(corpo[campo]).slice(0, maximo);
+    if (valor) respostas[campo] = valor;
+  }
+  return respostas;
+}
+
+/**
+ * A call escolhida, ou `null` se a pessoa não escolheu.
+ *
+ * Dia sem horário (ou o contrário) é erro, não "sem call": a página avisa
+ * antes, e se chegou aqui pela metade alguma coisa quebrou no caminho.
+ */
+export function callDoCorpo(corpo: Record<string, unknown>, hoje: string): CallEscolhida | null {
+  const dia = limpo(corpo.dia);
+  const horario = limpo(corpo.horario);
+  if (!dia && !horario) return null;
+  if (!dia || !horario) throw new ErroDoBriefing(400, "A call precisa de dia e horário.");
+  if (!(horario in HORARIOS_DA_CALL)) throw new ErroDoBriefing(400, "Horário da call desconhecido.");
+
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? Date.parse(`${dia}T00:00:00Z`) : Number.NaN;
+  // toISOString devolve a mesma data: barra "2026-02-31", que o Date.parse aceita e empurra para março.
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== dia) {
+    throw new ErroDoBriefing(400, "Dia da call inválido.");
+  }
+  const dias = Math.round((ms - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000);
+  if (dias < 0) throw new ErroDoBriefing(400, "Esse dia já passou. Escolha outro.");
+  if (dias > DIAS_A_FRENTE_NO_MAXIMO) throw new ErroDoBriefing(400, "Esse dia está longe demais. Escolha um mais perto.");
+  return { dia, horario: horario as HorarioDaCall };
+}
+
+/** A lista de arquivos que o navegador diz que vai mandar, conferida. */
+export function arquivosDoCorpo(corpo: Record<string, unknown>): ArquivoPedido[] {
+  const brutos = Array.isArray(corpo.arquivos) ? corpo.arquivos : [];
+  const porGaveta: Record<string, number> = {};
+  return brutos.map((bruto) => {
+    const o = (bruto ?? {}) as Record<string, unknown>;
+    const gaveta = limpo(o.gaveta);
+    const nome = limpo(o.nome).slice(0, 120) || "arquivo";
+    const tipo = limpo(o.tipo).toLowerCase();
+    const tamanho = Number(o.tamanho);
+
+    if (!(gaveta in GAVETAS)) throw new ErroDoBriefing(400, "Tipo de arquivo do formulário desconhecido.");
+    if (!EXTENSAO_POR_TIPO[tipo]) {
+      throw new ErroDoBriefing(400, `Não consigo guardar "${nome}". Mande em JPG, PNG, WEBP, HEIC, SVG ou PDF.`);
+    }
+    if (!Number.isFinite(tamanho) || tamanho <= 0) throw new ErroDoBriefing(400, `O arquivo "${nome}" chegou vazio.`);
+    if (tamanho > LIMITE_ARQUIVO_BYTES) throw new ErroDoBriefing(400, `O arquivo "${nome}" passa de 25 MB.`);
+
+    porGaveta[gaveta] = (porGaveta[gaveta] ?? 0) + 1;
+    if (porGaveta[gaveta] > GAVETAS[gaveta as Gaveta]) {
+      throw new ErroDoBriefing(400, `Arquivos demais em "${gaveta}": o máximo é ${GAVETAS[gaveta as Gaveta]}.`);
+    }
+    return { gaveta: gaveta as Gaveta, nome, tipo, tamanho };
+  });
+}
+
+/** Confere o corpo inteiro do formulário. Estoura `ErroDoBriefing` com a frase que vai para a tela. */
+export function validarBriefing(corpo: Record<string, unknown>, hoje: string): BriefingValidado {
+  const respostas = respostasDoCorpo(corpo);
+  if (!respostas.casa) throw new ErroDoBriefing(400, "Falta o nome da casa.");
+  if (!respostas.nome) throw new ErroDoBriefing(400, "Falta o seu nome.");
+  if (!respostas.ia) throw new ErroDoBriefing(400, "Falta dizer qual IA você usa.");
+  if (corpo.consentimento !== true) {
+    throw new ErroDoBriefing(400, "Para guardar suas respostas e arquivos, marque a caixa de autorização.");
+  }
+  return { respostas, call: callDoCorpo(corpo, hoje), arquivos: arquivosDoCorpo(corpo) };
+}
+
+/** "2026-12-10" → "quinta, 10/12". */
+export function dataPorExtenso(dia: string): string {
+  const ms = Date.parse(`${dia}T00:00:00Z`);
+  const semana = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long" }).format(ms).replace("-feira", "");
+  const numero = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" }).format(ms);
+  return `${semana}, ${numero}`;
+}
+
+/** Os caminhos dos arquivos dentro da pasta, na ordem em que chegaram. */
+export function caminhosDosArquivos(pasta: string, arquivos: ArquivoPedido[]): Array<ArquivoPedido & { caminho: string }> {
+  const ordem: Record<string, number> = {};
+  return arquivos.map((arquivo) => {
+    ordem[arquivo.gaveta] = (ordem[arquivo.gaveta] ?? 0) + 1;
+    const nome = nomeNoBalde(ordem[arquivo.gaveta]!, arquivo.nome, EXTENSAO_POR_TIPO[arquivo.tipo]!);
+    return { ...arquivo, caminho: `${pasta}/${arquivo.gaveta}/${nome}` };
+  });
+}
+
+/** O briefing.txt que fica na pasta: as respostas, para ler sem abrir o banco. */
+export function textoDoBriefing(dados: {
+  pasta: string;
+  recebidoEm: string;
+  respostas: Record<string, string>;
+  call: CallEscolhida | null;
+  caminhos: string[];
+}): string {
+  const linhas = [
+    "BRIEFING — MARCA PRONTA",
+    `Pasta: ${dados.pasta}`,
+    `Recebido em: ${dados.recebidoEm} (horário de Cuiabá)`,
+    dados.call
+      ? `Call: ${dataPorExtenso(dados.call.dia)}, ${HORARIOS_DA_CALL[dados.call.horario]} (horário de Cuiabá)`
+      : "Call: nenhum horário escolhido",
+    "",
+    ...ROTULOS.filter(([campo]) => dados.respostas[campo]).map(([campo, rotulo]) => `${rotulo}: ${dados.respostas[campo]}`),
+    "",
+    dados.caminhos.length
+      ? `Arquivos previstos (${dados.caminhos.length}) — o que chegou de verdade é o que está nesta pasta:`
+      : "Nenhum arquivo enviado pelo formulário.",
+    ...dados.caminhos.map((caminho) => `  ${caminho.slice(dados.pasta.length + 1)}`),
+  ];
+  return `${linhas.join("\n")}\n`;
+}
+
+// ============================================================
+// Banco e balde
+// ============================================================
+
+// Tabela fora do database.types.ts — o `any` deliberado do resto do código.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tabela = () => (db() as any).from(TABELA);
+
+/** O BOM: três bytes no começo do arquivo que dizem "isto é UTF-8". */
+const MARCA_DE_UTF8 = String.fromCharCode(0xfeff);
+
+const SEM_MIGRACAO =
+  "O formulário ainda não está ligado ao banco. Mande suas respostas pelo WhatsApp enquanto isso.";
+
+/** Os horários já reservados de hoje em diante, no formato da página: "2026-12-10T10". */
+export async function agendaOcupada(agora: Date = new Date()): Promise<string[]> {
+  const { data, error } = await tabela()
+    .select("call_dia, call_horario")
+    .not("call_dia", "is", null)
+    .gte("call_dia", hojeNaAgenda(agora));
+  if (error) {
+    if (ehMigracaoPendente(error.message)) throw new ErroDoBriefing(503, SEM_MIGRACAO);
+    throw new ErroDoBriefing(500, `Falha ao ler a agenda: ${error.message}`);
+  }
+  return ((data ?? []) as Array<{ call_dia: string; call_horario: string }>).map((l) => `${l.call_dia}${l.call_horario}`);
+}
+
+/**
+ * Guarda o briefing, reserva a call e abre a pasta do cliente.
+ *
+ * A ordem importa: a linha vem primeiro porque é ela que reserva o horário —
+ * descobrir que o horário foi tomado DEPOIS de subir vinte fotos no 4G seria
+ * cruel. Daí para a frente nada mais derruba o envio: se o briefing.txt ou
+ * uma assinatura falhar, a resposta diz qual arquivo ficou sem endereço e a
+ * página pede para mandar aquele pelo WhatsApp.
+ */
+export async function criarBriefing(
+  corpo: Record<string, unknown>,
+  agora: Date = new Date(),
+): Promise<{ id: string; pasta: string; call: string | null; envios: EnvioAssinado[] }> {
+  const hoje = hojeNaAgenda(agora);
+  const { respostas, call, arquivos } = validarBriefing(corpo, hoje);
+
+  const id = randomUUID();
+  const pasta = nomeDaPasta(respostas.casa!, id, hoje);
+  const comCaminho = caminhosDosArquivos(pasta, arquivos);
+
+  const { error } = await tabela().insert({
+    id,
+    pasta,
+    casa: respostas.casa,
+    responsavel: respostas.nome,
+    respostas,
+    call_dia: call?.dia ?? null,
+    call_horario: call?.horario ?? null,
+    arquivos_previstos: comCaminho.map(({ gaveta, nome, tipo, tamanho, caminho }) => ({ gaveta, nome, tipo, tamanho, caminho })),
+    consentiu_em: agora.toISOString(),
+  });
+  if (error) {
+    if (ehMigracaoPendente(error.message)) throw new ErroDoBriefing(503, SEM_MIGRACAO);
+    // 23505 = índice único: outra casa reservou este horário enquanto a pessoa preenchia.
+    if (error.code === "23505" && call) {
+      throw new ErroDoBriefing(409, "Esse horário acabou de ser reservado por outra casa. Escolha outro.");
+    }
+    throw new ErroDoBriefing(500, `Falha ao guardar o briefing: ${error.message}`);
+  }
+
+  const balde = db().storage.from(BALDE_MARCA_PRONTA);
+
+  // O briefing.txt abre a pasta. Com BOM, para o bloco de notas e o navegador
+  // lerem os acentos direito sem precisar de charset no tipo do arquivo.
+  const recebidoEm = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: FUSO_DA_AGENDA,
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(agora);
+  const texto = textoDoBriefing({ pasta, recebidoEm, respostas, call, caminhos: comCaminho.map((a) => a.caminho) });
+  const { error: erroTexto } = await balde.upload(`${pasta}/briefing.txt`, Buffer.from(MARCA_DE_UTF8 + texto, "utf8"), {
+    contentType: "text/plain",
+    upsert: false,
+  });
+  if (erroTexto) console.error(`[marca-pronta] não deu para gravar o briefing.txt de ${pasta}: ${erroTexto.message}`);
+
+  const envios: EnvioAssinado[] = await Promise.all(
+    comCaminho.map(async ({ gaveta, nome, caminho }) => {
+      const { data, error: erroAssinatura } = await balde.createSignedUploadUrl(caminho);
+      if (erroAssinatura || !data?.signedUrl) {
+        console.error(`[marca-pronta] sem endereço de envio para ${caminho}: ${erroAssinatura?.message ?? "resposta vazia"}`);
+        return { gaveta, nome, caminho, url: null };
+      }
+      return { gaveta, nome, caminho, url: data.signedUrl };
+    }),
+  );
+
+  return {
+    id,
+    pasta,
+    call: call ? `${dataPorExtenso(call.dia)}, ${HORARIOS_DA_CALL[call.horario]} (horário de Cuiabá)` : null,
+    envios,
+  };
+}

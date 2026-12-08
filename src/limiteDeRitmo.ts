@@ -132,6 +132,9 @@ export const LIMITES_DURAVEIS = {
   loginPorEmail: new LimiteDuravel("login:email", 10, 10 * 60_000),
   // Trabalhe conosco: o link fica no balcão, vários candidatos pelo Wi-Fi da casa.
   vaga: new LimiteDuravel("vaga", 10, 10 * 60_000),
+  // Briefing da Marca Pronta: um cliente manda uma vez, talvez refaça duas.
+  // Cada envio abre uma pasta no balde e assina dezenas de endereços.
+  briefingDaMarca: new LimiteDuravel("marca-pronta:briefing", 8, 60 * 60_000),
   // Foto do checklist: por execução (o token) e por IP. Um checklist grande
   // tem dezenas de fotos e a equipe toda divide o IP da casa.
   fotoPorExecucao: new LimiteDuravel("checklist-foto:execucao", 80, 10 * 60_000),
