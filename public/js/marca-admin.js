@@ -275,7 +275,7 @@ function desenharFunil(painel) {
   const bloco = document.getElementById("adm-funil-bloco");
   bloco.hidden = !painel.funil;
   if (!painel.funil) return;
-  const { hoje, semana, origens } = painel.funil;
+  const { hoje, semana, origens, sites = [] } = painel.funil;
   document.getElementById("adm-funil").replaceChildren(
     ...ETAPAS_DO_FUNIL.map(([chave, rotulo]) =>
       el("tr", {}, [el("th", { scope: "row", texto: rotulo }), el("td", { texto: String(hoje[chave] ?? 0) }), el("td", { texto: String(semana[chave] ?? 0) })]),
@@ -284,6 +284,9 @@ function desenharFunil(painel) {
   document.getElementById("adm-origens").textContent = origens.length
     ? `De onde vieram as visitas da página nos 7 dias: ${origens.map((o) => `${NOME_DA_ORIGEM[o.origem] ?? o.origem} (${o.total})`).join(", ")}.`
     : "Ainda sem visita contada. O contador começou em 8 de dezembro.";
+  const linhaDosSites = document.getElementById("adm-sites");
+  linhaDosSites.hidden = !sites.length;
+  linhaDosSites.textContent = sites.length ? `Os "outros sites" são: ${sites.map((s) => `${s.site} (${s.total})`).join(", ")}.` : "";
 }
 
 async function abrirPainel() {

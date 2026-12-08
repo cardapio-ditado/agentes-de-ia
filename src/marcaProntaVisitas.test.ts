@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { diasAtras, ehRobo, resumoDoFunil, visitaDoCorpo } from "./marcaProntaVisitas.js";
+import { diasAtras, ehRobo, resumoDoFunil, siteDoCorpo, visitaDoCorpo } from "./marcaProntaVisitas.js";
 
 test("o aviso de visita só vale para página conhecida; origem estranha vira 'outro'", () => {
   assert.deepEqual(visitaDoCorpo({ pagina: "marca", origem: "direct" }), { pagina: "marca", origem: "direct" });
@@ -46,4 +46,28 @@ test("o funil separa hoje dos sete dias e soma as origens da página de venda", 
     { origem: "instagram", total: 13 },
     { origem: "direct", total: 7 },
   ]);
+});
+
+test("o site de origem só acompanha a visita de origem 'outro', e só se parecer um endereço", () => {
+  assert.deepEqual(visitaDoCorpo({ pagina: "marca", origem: "outro", site: "Linktr.ee" }), { pagina: "marca", origem: "outro", site: "linktr.ee" });
+  assert.deepEqual(visitaDoCorpo({ pagina: "marca", origem: "instagram", site: "linktr.ee" }), { pagina: "marca", origem: "instagram" });
+  assert.deepEqual(visitaDoCorpo({ pagina: "marca", origem: "outro", site: "<script>" }), { pagina: "marca", origem: "outro" });
+  assert.equal(siteDoCorpo("com.google.android.gm"), "com.google.android.gm");
+  assert.equal(siteDoCorpo("a".repeat(61)), null);
+  assert.equal(siteDoCorpo("site.com/caminho?x=1"), null);
+  assert.equal(siteDoCorpo(42), null);
+});
+
+test("o funil lista os sites dos 'outros' nos sete dias, do maior para o menor", () => {
+  const sites = [
+    { dia: "2026-12-08", site: "linktr.ee", total: 4 },
+    { dia: "2026-12-07", site: "linktr.ee", total: 2 },
+    { dia: "2026-12-08", site: "t.co", total: 9 },
+    { dia: "2026-12-01", site: "antigo.com", total: 50 }, // fora dos sete dias
+  ];
+  assert.deepEqual(resumoDoFunil([], [], [], "2026-12-08", sites).sites, [
+    { site: "t.co", total: 9 },
+    { site: "linktr.ee", total: 6 },
+  ]);
+  assert.deepEqual(resumoDoFunil([], [], [], "2026-12-08").sites, []);
 });

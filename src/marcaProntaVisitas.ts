@@ -6,7 +6,8 @@ import { db } from "./supabase.js";
  *
  * As páginas avisam "alguém abriu" uma vez por visita, dizendo qual página e
  * de onde a pessoa veio. O servidor soma num contador por dia. Não há cookie,
- * IP nem identificador de visitante: só o número.
+ * IP nem identificador de visitante: só o número. Quando a origem não é um
+ * lugar conhecido ("outro"), soma também por nome do site de origem.
  *
  * Com isso a administração mostra o caminho inteiro: entrou na página, abriu
  * o pagamento, gerou cobrança, pagou, enviou o formulário.
@@ -20,10 +21,23 @@ export type Pagina = (typeof PAGINAS)[number];
 export type Origem = (typeof ORIGENS)[number];
 
 /** O aviso de visita, ou `null` se não for um aviso que se entenda (aí não conta nada). */
-export function visitaDoCorpo(corpo: Record<string, unknown>): { pagina: Pagina; origem: Origem } | null {
+export function visitaDoCorpo(corpo: Record<string, unknown>): { pagina: Pagina; origem: Origem; site?: string } | null {
   const pagina = PAGINAS.find((p) => p === corpo.pagina);
   if (!pagina) return null;
-  return { pagina, origem: ORIGENS.find((o) => o === corpo.origem) ?? "outro" };
+  const origem = ORIGENS.find((o) => o === corpo.origem) ?? "outro";
+  const site = origem === "outro" ? siteDoCorpo(corpo.site) : null;
+  return site ? { pagina, origem, site } : { pagina, origem };
+}
+
+/**
+ * O nome do site de origem (só o endereço, sem caminho), ou `null` se não
+ * parecer um. Vem do navegador de quem visita, então só passa letra, número,
+ * ponto e hífen, e no máximo 60 caracteres.
+ */
+export function siteDoCorpo(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const site = valor.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9.-]{0,59}$/.test(site) ? site : null;
 }
 
 /**
@@ -45,6 +59,8 @@ export async function contarVisita(corpo: Record<string, unknown>, agente: strin
   try {
     const { error } = await banco().rpc("marca_pronta_contar_visita", { p_pagina: visita.pagina, p_origem: visita.origem });
     if (error) console.error(`[marca-pronta] a visita não foi contada: ${error.message}`);
+    // De qual site vieram os "outros": só na página de venda, que é a porta de entrada.
+    if (visita.site && visita.pagina === "marca") await banco().rpc("marca_pronta_contar_site", { p_site: visita.site });
   } catch (e) {
     console.error(`[marca-pronta] a visita não foi contada: ${e instanceof Error ? e.message : e}`);
   }
@@ -81,7 +97,8 @@ export function resumoDoFunil(
   pedidos: { criado_em: string; status: string }[],
   briefings: { criado_em: string }[],
   hoje: string,
-): { hoje: Etapas; semana: Etapas; origens: { origem: string; total: number }[] } {
+  sites: { dia: string; site: string; total: number }[] = [],
+): { hoje: Etapas; semana: Etapas; origens: { origem: string; total: number }[]; sites: { site: string; total: number }[] } {
   const desde = diasAtras(hoje, 6);
   const etapas = (dentro: (dia: string) => boolean): Etapas => {
     const soma = (pagina: string) => visitas.filter((v) => v.pagina === pagina && dentro(v.dia)).reduce((s, v) => s + Number(v.total), 0);
@@ -99,10 +116,26 @@ export function resumoDoFunil(
     if (v.pagina === "marca" && v.dia >= desde && v.dia <= hoje) porOrigem.set(v.origem, (porOrigem.get(v.origem) ?? 0) + Number(v.total));
   }
   return {
+    sites: sitesDoPeriodo(sites, desde, hoje),
     hoje: etapas((dia) => dia === hoje),
     semana: etapas((dia) => dia >= desde && dia <= hoje),
     origens: [...porOrigem.entries()].map(([origem, total]) => ({ origem, total })).sort((a, b) => b.total - a.total),
   };
+}
+
+/** Os oito sites que mais mandaram visita de origem "outro" entre `desde` e `hoje`. */
+function sitesDoPeriodo(sites: { dia: string; site: string; total: number }[], desde: string, hoje: string): { site: string; total: number }[] {
+  const porSite = new Map<string, number>();
+  for (const s of sites) {
+    if (s.dia >= desde && s.dia <= hoje) porSite.set(s.site, (porSite.get(s.site) ?? 0) + Number(s.total));
+  }
+  return [...porSite.entries()].map(([site, total]) => ({ site, total })).sort((a, b) => b.total - a.total).slice(0, 8);
+}
+
+/** Os sites dos "outros" são um detalhe: se a tabela faltar, o funil segue sem eles. */
+async function sitesDosOutros(desde: string): Promise<{ dia: string; site: string; total: number }[]> {
+  const { data, error } = await banco().from("marca_pronta_sites").select("dia, site, total").gte("dia", desde);
+  return error ? [] : (data ?? []);
 }
 
 /** O funil para a administração. Se algo faltar (tabela nova, banco fora), devolve `null` e o painel segue sem ele. */
@@ -117,7 +150,7 @@ export async function funilDaMarcaPronta(agora: Date = new Date()) {
       banco().from("marca_pronta_briefings").select("criado_em").gte("criado_em", desdeInstante),
     ]);
     if (visitas.error || pedidos.error || briefings.error) return null;
-    return resumoDoFunil(visitas.data ?? [], pedidos.data ?? [], briefings.data ?? [], hoje);
+    return resumoDoFunil(visitas.data ?? [], pedidos.data ?? [], briefings.data ?? [], hoje, await sitesDosOutros(desde));
   } catch {
     return null;
   }
