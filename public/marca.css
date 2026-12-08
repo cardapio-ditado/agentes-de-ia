@@ -1332,6 +1332,44 @@ a.mp-form-enviar {
 .mp-adm-secao {
   margin-top: clamp(48px, 7vw, 80px);
 }
+
+/* Administração: movimento (funil) */
+.mp-adm-funil {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 24px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.mp-adm-funil th,
+.mp-adm-funil td {
+  padding: 12px 0;
+  border-bottom: 1.5px solid var(--creme-2);
+  text-align: right;
+}
+.mp-adm-funil th:first-child {
+  text-align: left;
+}
+.mp-adm-funil thead th {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  border-bottom-color: var(--verde);
+}
+.mp-adm-funil tbody th {
+  font-weight: 500;
+}
+.mp-adm-funil td {
+  width: 5.5em;
+  font-weight: 700;
+  font-size: 19px;
+}
+.mp-adm-origens {
+  max-width: 560px;
+  margin-top: 16px;
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
 .mp-adm-erro {
   position: sticky;
   bottom: 16px;

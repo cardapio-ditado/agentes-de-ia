@@ -15,7 +15,11 @@
  * diz que está pago é o servidor, que ouviu do Asaas.
  */
 
+import { contarVisita } from "./marca-visita.js";
+
 const BASE = "/v1/marca-pronta";
+
+contarVisita("pagar");
 // De quanto em quanto tempo a página olha o pedido (no banco, que é barato)…
 const OLHAR_A_CADA_MS = 5_000;
 // …e de quantas olhadas em quantas pede para o servidor perguntar ao Asaas,

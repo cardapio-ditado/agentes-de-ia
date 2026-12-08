@@ -1,4 +1,7 @@
 import { WHATSAPP_COMERCIAL } from "./contato.js";
+import { contarVisita } from "./marca-visita.js";
+
+contarVisita("briefing");
 
 /**
  * Formulário de pré-call da oferta Marca Pronta (/marca/briefing).

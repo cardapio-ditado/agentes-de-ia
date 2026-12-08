@@ -386,6 +386,7 @@ import {
   receberAviso as receberAvisoDoAsaas,
   valorDaCall,
 } from "./marcaProntaPagamento.js";
+import { contarVisita as contarVisitaDaMarca, funilDaMarcaPronta } from "./marcaProntaVisitas.js";
 import {
   PedidoInvalido,
   chaveDoLinkConfere,
@@ -5669,8 +5670,10 @@ async function roteasApi(
 
     // GET /v1/admin/marca-pronta — clientes e agenda
     if (metodo === "GET" && p.length === 2) {
-      const [painel, pedidos] = await comErroDoBriefing(() => Promise.all([painelDaMarcaPronta(), pedidosDaAdministracao()]));
-      return ok(res, { ...painel, pedidos });
+      const [painel, pedidos, funil] = await comErroDoBriefing(() =>
+        Promise.all([painelDaMarcaPronta(), pedidosDaAdministracao(), funilDaMarcaPronta()]),
+      );
+      return ok(res, { ...painel, pedidos, funil });
     }
     // PUT /v1/admin/marca-pronta/agenda — fecha ou abre um horário (ou o dia)
     if (metodo === "PUT" && p[2] === "agenda" && p.length === 3) {
@@ -6498,6 +6501,17 @@ async function roteasApi(
       return ok(res, criado, 201);
     }
 
+    // POST /v1/marca-pronta/visita — a página avisa que foi aberta. Só soma num
+    // contador por dia (página + origem); nada do visitante é guardado. Sempre
+    // responde ok: contador não pode atrapalhar página.
+    if (metodo === "POST" && p[1] === "visita") {
+      const corpo = (await lerJson(req, 500)) as Record<string, unknown>;
+      if (await LIMITES_DURAVEIS.visitaDaMarca.permitir(ipDe(req))) {
+        const agente = req.headers["user-agent"];
+        await contarVisitaDaMarca(corpo, String(Array.isArray(agente) ? agente[0] : (agente ?? "")));
+      }
+      return ok(res, { ok: true });
+    }
     // GET /v1/marca-pronta/pagamento — a página pergunta se dá para pagar pelo site, e quanto
     if (metodo === "GET" && p[1] === "pagamento") {
       return ok(res, { ativo: pagamentoAtivo(), teste: pagamentoEmTeste(), valor: valorDaCall() });

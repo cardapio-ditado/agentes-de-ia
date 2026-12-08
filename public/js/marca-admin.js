@@ -251,6 +251,41 @@ function desenharPagamentos(painel) {
   );
 }
 
+// ============================================================
+// Movimento (funil)
+// ============================================================
+const ETAPAS_DO_FUNIL = [
+  ["pagina", "Entraram na página"],
+  ["pagamento", "Abriram o pagamento"],
+  ["cobrancas", "Geraram cobrança"],
+  ["pagos", "Pagaram"],
+  ["formularios", "Enviaram o formulário"],
+];
+const NOME_DA_ORIGEM = {
+  direct: "botão do direct",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  whatsapp: "WhatsApp",
+  busca: "busca",
+  direto: "link direto",
+  outro: "outros sites",
+};
+
+function desenharFunil(painel) {
+  const bloco = document.getElementById("adm-funil-bloco");
+  bloco.hidden = !painel.funil;
+  if (!painel.funil) return;
+  const { hoje, semana, origens } = painel.funil;
+  document.getElementById("adm-funil").replaceChildren(
+    ...ETAPAS_DO_FUNIL.map(([chave, rotulo]) =>
+      el("tr", {}, [el("th", { scope: "row", texto: rotulo }), el("td", { texto: String(hoje[chave] ?? 0) }), el("td", { texto: String(semana[chave] ?? 0) })]),
+    ),
+  );
+  document.getElementById("adm-origens").textContent = origens.length
+    ? `De onde vieram as visitas da página nos 7 dias: ${origens.map((o) => `${NOME_DA_ORIGEM[o.origem] ?? o.origem} (${o.total})`).join(", ")}.`
+    : "Ainda sem visita contada. O contador começou em 8 de dezembro.";
+}
+
 async function abrirPainel() {
   const painel = await chamar(() => get(BASE));
   if (!painel) return;
@@ -258,6 +293,7 @@ async function abrirPainel() {
   desenharAgenda(painel);
   desenharClientes(painel);
   desenharPagamentos(painel);
+  desenharFunil(painel);
   mostrar(telaPainel);
 }
 

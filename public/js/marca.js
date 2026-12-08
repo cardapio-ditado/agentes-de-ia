@@ -1,3 +1,7 @@
+import { contarVisita } from "./marca-visita.js";
+
+contarVisita("marca");
+
 /**
  * Página /marca: o comparador de artes do herói.
  *

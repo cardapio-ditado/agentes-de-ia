@@ -140,6 +140,9 @@ export const LIMITES_DURAVEIS = {
   // enquanto a pessoa paga.
   pedidoDaMarca: new LimiteDuravel("marca-pronta:pedido", 10, 60 * 60_000),
   estadoDoPedidoDaMarca: new LimiteDuravel("marca-pronta:estado", 300, 10 * 60_000),
+  // Contador de visitas: a página avisa uma vez por visita. O teto é para um
+  // script não inflar o número (nem encher o banco) recarregando sem parar.
+  visitaDaMarca: new LimiteDuravel("marca-pronta:visita", 40, 10 * 60_000),
   // Foto do checklist: por execução (o token) e por IP. Um checklist grande
   // tem dezenas de fotos e a equipe toda divide o IP da casa.
   fotoPorExecucao: new LimiteDuravel("checklist-foto:execucao", 80, 10 * 60_000),
