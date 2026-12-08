@@ -504,6 +504,49 @@ ol {
   margin-top: clamp(36px, 7vw, 88px);
 }
 
+/* Outra casa: dois pares de antes e depois. As artes de antes são mais
+   baixas que as de depois; alinhadas pela base, as legendas ficam na mesma
+   linha. */
+.mp-outra {
+  margin-top: clamp(64px, 9vw, 120px);
+}
+.mp-outra-titulo {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(26px, 3.2vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--verde);
+}
+.mp-outra .mp-lide {
+  margin-top: 14px;
+}
+.mp-outra-pares {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(32px, 5vw, 72px);
+  margin-top: clamp(32px, 4vw, 48px);
+}
+.mp-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 1.6vw, 20px);
+  align-items: end;
+}
+.mp-par img {
+  border-radius: 14px;
+  box-shadow: 0 22px 40px -26px rgba(42, 50, 27, 0.55);
+}
+.mp-par figcaption {
+  margin-top: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.mp-par .mp-par-depois {
+  color: var(--verde);
+}
+
 /* ---------- Como funciona (é uma sequência: por isso os números) ---------- */
 .mp-passos {
   list-style: none;
@@ -843,6 +886,10 @@ ol {
   }
   .mp-quem {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-outra-pares {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
   }
   .mp-item {
     grid-template-columns: minmax(0, 1fr);
