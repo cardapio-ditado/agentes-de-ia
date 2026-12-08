@@ -1,0 +1,18 @@
+Fontes da página /marca
+
+Archivo — Copyright 2020 The Archivo Project Authors
+(https://github.com/Omnibus-Type/Archivo)
+  archivo-display-italic.woff2  (itálico, peso 900, largura 70)
+  archivo-texto.woff2           (pesos 400 a 700)
+
+Fraunces — Copyright 2020 The Fraunces Project Authors
+(https://github.com/undercasetype/Fraunces)
+  fraunces-titulo.woff2         (tamanho óptico 144, pesos 400 a 600)
+  fraunces-titulo-italic.woff2  (itálico, tamanho óptico 144, pesos 400 a 600)
+
+As duas são distribuídas sob a SIL Open Font License, versão 1.1:
+https://openfontlicense.org
+
+Os arquivos aqui são recortes dos originais (só o alfabeto latino e os pesos
+que a página usa), gerados com fontTools a partir dos pacotes
+@fontsource-variable/archivo e @fontsource-variable/fraunces.

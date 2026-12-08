@@ -1,0 +1,881 @@
+/* ============================================================
+   Marca Pronta — página da oferta (/marca)
+
+   Folha própria, separada da landing: a landing do Brasa Food é escura e
+   quente; esta página vende identidade visual e usa a paleta das artes do
+   Ditado Brasa & Bar — creme, verde e terracota — e a tipografia delas:
+   uma grotesca pesada e inclinada ao lado de uma serifada.
+
+   As fontes ficam em /fonts/ (e não no Google Fonts) para a página abrir
+   rápido no 4G: são quatro arquivos, 113 KB no total, já reduzidos aos
+   pesos que a página usa.
+   ============================================================ */
+
+@font-face {
+  font-family: "Archivo Display";
+  src: url("/fonts/archivo-display-italic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-texto.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-titulo.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-titulo-italic.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  /* Tiradas das artes do Ditado. */
+  --creme: #f7ece0;
+  --creme-2: #efe1cf;
+  --verde: #3f4a28;
+  --tinta: #2a321b;
+  --tinta-suave: #5a6245;
+  --terracota: #df5f2c;
+  --linha: rgba(63, 74, 40, 0.2);
+  --linha-clara: rgba(247, 236, 224, 0.26);
+
+  --f-display: "Archivo Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-titulo: "Fraunces", Georgia, "Times New Roman", serif;
+  --f-texto: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --margem: clamp(20px, 5vw, 56px);
+  --respiro: clamp(72px, 10vw, 136px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--creme);
+  color: var(--tinta);
+  font: 400 17px/1.55 var(--f-texto);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--terracota);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.mp-caixa {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: var(--margem);
+}
+
+/* ---------- Tipos ---------- */
+.mp-h2 {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(31px, 4.6vw, 54px);
+  line-height: 1.04;
+  letter-spacing: -0.022em;
+  color: var(--verde);
+  max-width: 17ch;
+  text-wrap: balance;
+}
+.mp-lide {
+  font-size: clamp(17px, 1.6vw, 19px);
+  color: var(--tinta-suave);
+  max-width: 46ch;
+}
+
+/* ---------- Botões ---------- */
+.mp-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 14px 26px;
+  border-radius: 999px;
+  background: var(--verde);
+  color: var(--creme);
+  font-weight: 600;
+  font-size: 16.5px;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 0.15s, transform 0.15s;
+}
+.mp-botao:hover {
+  background: var(--tinta);
+}
+.mp-botao:active {
+  transform: translateY(1px);
+}
+.mp-botao svg {
+  flex: none;
+}
+.mp-botao-claro {
+  background: var(--creme);
+  color: var(--verde);
+}
+.mp-botao-claro:hover {
+  background: #fff;
+}
+.mp-botao-p {
+  min-height: 42px;
+  padding: 9px 18px;
+  font-size: 14.5px;
+}
+.mp-elo {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--terracota);
+}
+.mp-elo:hover {
+  text-decoration-thickness: 2.5px;
+}
+
+/* ---------- Topo ---------- */
+.mp-topo {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(247, 236, 224, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.mp-topo-dentro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+}
+.mp-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--f-titulo);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  color: var(--verde);
+  text-decoration: none;
+}
+.mp-nome img {
+  width: 19px;
+  height: 26px;
+  object-fit: contain;
+}
+
+/* ---------- Herói ----------
+   A faixa terracota em diagonal é a das artes do Ditado: nasce embaixo, à
+   esquerda, e abre para a direita, por trás da arte. */
+.mp-heroi {
+  position: relative;
+  overflow: hidden;
+  padding-block: clamp(28px, 5vw, 64px) clamp(56px, 8vw, 104px);
+}
+.mp-heroi::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--terracota);
+  clip-path: polygon(34% 100%, 100% 30%, 100% 86%, 78% 100%);
+}
+.mp-heroi-grade {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(32px, 6vw, 88px);
+  align-items: center;
+}
+.mp-heroi-texto {
+  container-type: inline-size;
+}
+.mp-h1 {
+  color: var(--verde);
+  font-weight: 500;
+}
+.mp-h1-serifa,
+.mp-h1-display {
+  display: block;
+}
+.mp-h1-serifa {
+  font-family: var(--f-titulo);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(30px, 8.6cqi, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.mp-h1-display {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(64px, 21.5cqi, 158px);
+  line-height: 0.84;
+  letter-spacing: -0.012em;
+  margin: 0.06em 0 0.09em -0.03em;
+  white-space: nowrap;
+}
+.mp-heroi-lide {
+  margin-top: clamp(20px, 3vw, 30px);
+  font-size: clamp(17px, 1.7vw, 20px);
+  line-height: 1.5;
+  color: var(--tinta);
+  max-width: 44ch;
+}
+.mp-heroi-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 26px;
+  margin-top: clamp(24px, 3vw, 34px);
+}
+.mp-heroi-preco {
+  margin-top: 18px;
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+/* ---------- Comparador (sem padrão × no padrão) ---------- */
+.mp-heroi-arte {
+  justify-self: end;
+  width: min(100%, 372px);
+}
+.mp-comparar {
+  --pos: 50%;
+  position: relative;
+  aspect-ratio: 720 / 1279;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--creme-2);
+  box-shadow: 0 34px 60px -32px rgba(42, 50, 27, 0.6);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mp-comparar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.mp-comparar-antes {
+  clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+}
+.mp-comparar-linha {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pos);
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--creme);
+  pointer-events: none;
+}
+.mp-comparar-pega {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--creme);
+  color: var(--verde);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(42, 50, 27, 0.4);
+}
+.mp-comparar-rotulo {
+  position: absolute;
+  bottom: 12px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(42, 50, 27, 0.86);
+  color: var(--creme);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.mp-comparar-rotulo-antes {
+  left: 12px;
+}
+.mp-comparar-rotulo-depois {
+  right: 12px;
+}
+/* O controle de verdade: invisível, mas é ele que o teclado e o leitor de
+   tela usam. O arraste com dedo ou mouse é tratado em /js/marca.js. */
+.mp-comparar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.mp-comparar:focus-within {
+  outline: 3px solid var(--verde);
+  outline-offset: 4px;
+}
+/* A legenda vem antes da arte: em cima o fundo é sempre creme; embaixo ela
+   cairia sobre a faixa terracota, com contraste ruim. */
+.mp-comparar-legenda {
+  margin-bottom: 14px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--tinta-suave);
+}
+
+/* ---------- Seções ---------- */
+.mp-secao {
+  padding-block: var(--respiro);
+}
+.mp-secao-faixa {
+  background: var(--creme-2);
+}
+
+/* A dor: três problemas diferentes, lado a lado. O fio em cima de cada um
+   separa as colunas sem transformar tudo em cartão. */
+.mp-dores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 4vw, 56px);
+  margin-top: clamp(40px, 6vw, 72px);
+}
+.mp-dor {
+  padding-top: 20px;
+  border-top: 1.5px solid var(--verde);
+}
+.mp-dor h3 {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(21px, 2.2vw, 25px);
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  color: var(--verde);
+}
+.mp-dor p {
+  margin-top: 10px;
+  color: var(--tinta-suave);
+}
+
+/* ---------- O que você leva ---------- */
+.mp-leva {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(40px, 7vw, 104px);
+  align-items: start;
+}
+.mp-leva-intro .mp-lide {
+  margin-top: 20px;
+}
+/* O pedido e a arte que sai dele. */
+.mp-pedido {
+  margin-top: clamp(32px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 18px;
+  align-items: end;
+  max-width: 460px;
+}
+.mp-pedido-fala {
+  align-self: start;
+  margin-top: 26px;
+}
+.mp-pedido-quem {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  color: var(--tinta-suave);
+}
+.mp-pedido-balao {
+  display: inline-block;
+  padding: 14px 18px;
+  border-radius: 20px 20px 4px 20px;
+  background: var(--verde);
+  color: var(--creme);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.mp-pedido img {
+  border-radius: 14px;
+  box-shadow: 0 22px 40px -24px rgba(42, 50, 27, 0.55);
+}
+
+.mp-itens {
+  border-top: 1.5px solid var(--verde);
+}
+.mp-item {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 6px 28px;
+  padding-block: 22px;
+  border-bottom: 1px solid var(--linha);
+}
+.mp-item dt {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(20px, 2vw, 23px);
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  color: var(--verde);
+}
+.mp-item dd {
+  color: var(--tinta-suave);
+  font-size: 16px;
+}
+
+/* ---------- Artes ---------- */
+.mp-artes {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(36px, 6vw, 96px);
+  align-items: center;
+}
+.mp-artes-texto .mp-lide {
+  margin-top: 20px;
+}
+/* Duas artes desencontradas: a segunda desce um pouco, como numa parede. */
+.mp-artes-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 2.4vw, 28px);
+}
+.mp-artes-par img {
+  border-radius: 16px;
+  box-shadow: 0 26px 46px -28px rgba(42, 50, 27, 0.55);
+}
+.mp-artes-par img:last-child {
+  margin-top: clamp(36px, 7vw, 88px);
+}
+
+/* ---------- Como funciona (é uma sequência: por isso os números) ---------- */
+.mp-passos {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 4vw, 56px);
+  margin-top: clamp(40px, 6vw, 72px);
+  counter-reset: passo;
+}
+.mp-passo {
+  counter-increment: passo;
+}
+.mp-passo::before {
+  content: counter(passo);
+  display: block;
+  font-family: var(--f-titulo);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(64px, 8vw, 96px);
+  line-height: 0.9;
+  color: var(--terracota);
+}
+.mp-passo h3 {
+  margin-top: 18px;
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(21px, 2.2vw, 25px);
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  color: var(--verde);
+}
+.mp-passo p {
+  margin-top: 10px;
+  color: var(--tinta-suave);
+}
+
+/* ---------- Para quem é ---------- */
+.mp-quem {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 5vw, 72px);
+  margin-top: clamp(36px, 5vw, 60px);
+}
+.mp-quem h3 {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(21px, 2.2vw, 25px);
+  color: var(--verde);
+  padding-bottom: 16px;
+  border-bottom: 1.5px solid var(--verde);
+}
+.mp-lista {
+  list-style: none;
+  padding: 0;
+}
+.mp-lista li {
+  position: relative;
+  padding: 15px 0 15px 34px;
+  border-bottom: 1px solid var(--linha);
+}
+.mp-lista li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 21px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--marca) center / contain no-repeat;
+  mask: var(--marca) center / contain no-repeat;
+}
+.mp-lista-sim {
+  --marca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8.6l4 4L14 4' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.mp-lista-sim li::before {
+  color: var(--verde);
+}
+.mp-lista-nao {
+  --marca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9M12.5 3.5l-9 9' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  color: var(--tinta-suave);
+}
+.mp-quem-nota {
+  margin-top: clamp(28px, 4vw, 40px);
+  max-width: 62ch;
+  color: var(--tinta-suave);
+}
+
+/* ---------- Preço ---------- */
+.mp-preco {
+  background: var(--verde);
+  color: var(--creme);
+}
+.mp-preco-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(36px, 7vw, 104px);
+  align-items: center;
+}
+.mp-preco .mp-h2 {
+  color: var(--creme);
+}
+.mp-preco-lide {
+  margin-top: 20px;
+  max-width: 40ch;
+  color: rgba(247, 236, 224, 0.82);
+  font-size: clamp(17px, 1.6vw, 19px);
+}
+.mp-valor {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  line-height: 1;
+}
+.mp-valor-numero {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(88px, 13vw, 164px);
+  line-height: 0.86;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.mp-valor-numero small {
+  font-size: 0.36em;
+  margin-right: 0.12em;
+  vertical-align: 0.9em;
+}
+.mp-valor-vez {
+  font-family: var(--f-titulo);
+  font-style: italic;
+  font-size: clamp(22px, 2.6vw, 30px);
+}
+.mp-preco-vagas {
+  margin-top: 14px;
+  font-size: 16px;
+  color: rgba(247, 236, 224, 0.82);
+}
+.mp-inclui {
+  list-style: none;
+  padding: 0;
+  margin-top: 26px;
+  border-top: 1px solid var(--linha-clara);
+}
+.mp-inclui li {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--linha-clara);
+}
+.mp-preco .mp-botao {
+  margin-top: 30px;
+}
+.mp-preco-nota {
+  margin-top: 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgba(247, 236, 224, 0.74);
+  max-width: 46ch;
+}
+
+/* ---------- Dúvidas ---------- */
+.mp-duvidas {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+.mp-faq {
+  border-top: 1.5px solid var(--verde);
+}
+.mp-faq details {
+  border-bottom: 1px solid var(--linha);
+}
+.mp-faq summary {
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  padding: 22px 44px 22px 0;
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(19px, 2vw, 22px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--verde);
+}
+.mp-faq summary::-webkit-details-marker {
+  display: none;
+}
+/* O "+" vira "–" girando uma das hastes. */
+.mp-faq summary::before,
+.mp-faq summary::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--terracota);
+  transition: transform 0.2s;
+}
+.mp-faq summary::after {
+  transform: rotate(90deg);
+}
+.mp-faq details[open] summary::after {
+  transform: rotate(0deg);
+}
+.mp-faq details p {
+  padding: 0 44px 24px 0;
+  color: var(--tinta-suave);
+  max-width: 58ch;
+}
+
+/* ---------- Chamada final ---------- */
+/* A mesma diagonal do herói fecha a página — à direita do texto, nunca por
+   baixo dele (verde sobre terracota não se lê). */
+.mp-final {
+  position: relative;
+  overflow: hidden;
+  background: var(--creme-2);
+  color: var(--tinta);
+  padding-block: clamp(72px, 10vw, 128px);
+}
+.mp-final::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--terracota);
+  clip-path: polygon(46% 100%, 100% 8%, 100% 100%);
+}
+.mp-final-dentro {
+  position: relative;
+}
+.mp-final-titulo {
+  color: var(--verde);
+  max-width: 14ch;
+}
+.mp-final p {
+  margin-top: 18px;
+  max-width: 36ch;
+  font-size: clamp(17px, 1.7vw, 20px);
+  color: var(--tinta);
+}
+.mp-final .mp-botao {
+  margin-top: 30px;
+}
+
+/* ---------- Rodapé ---------- */
+.mp-rodape {
+  padding-block: 40px 48px;
+  font-size: 14.5px;
+  color: var(--tinta-suave);
+}
+.mp-rodape-dentro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px 40px;
+  align-items: start;
+}
+.mp-rodape a {
+  text-underline-offset: 4px;
+}
+.mp-rodape-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--verde);
+  font-weight: 600;
+  text-decoration: none;
+}
+.mp-rodape-marca img {
+  width: 16px;
+  height: 22px;
+  object-fit: contain;
+}
+.mp-rodape-id {
+  margin-top: 10px;
+  line-height: 1.6;
+}
+.mp-rodape-elos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.mp-rodape-aviso {
+  grid-column: 1 / -1;
+  padding-top: 18px;
+  border-top: 1px solid var(--linha);
+  font-size: 13.5px;
+}
+
+/* ---------- Telas médias e pequenas ---------- */
+@media (max-width: 900px) {
+  .mp-leva,
+  .mp-artes,
+  .mp-preco-grade,
+  .mp-duvidas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-dores,
+  .mp-passos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .mp-passo {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+  }
+  .mp-passo::before {
+    grid-row: 1 / span 2;
+    font-size: 72px;
+  }
+  .mp-passo h3 {
+    margin-top: 6px;
+  }
+  .mp-passo p {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .mp-heroi-grade {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .mp-heroi-arte {
+    justify-self: center;
+    width: min(82%, 330px);
+  }
+  .mp-heroi::before {
+    clip-path: polygon(0 88%, 100% 58%, 100% 82%, 0 100%);
+  }
+  .mp-comparar-legenda {
+    text-align: center;
+  }
+  .mp-quem {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-rodape-dentro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* No celular o texto ocupa a largura toda: a faixa desce para depois
+     do botão. */
+  .mp-final {
+    padding-bottom: 168px;
+  }
+  .mp-final::before {
+    clip-path: polygon(0 100%, 100% calc(100% - 128px), 100% 100%);
+  }
+}
+
+@media (max-width: 420px) {
+  .mp-topo .mp-botao-p {
+    padding-inline: 14px;
+  }
+  .mp-heroi-acoes .mp-botao {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .mp-botao,
+  .mp-faq summary::before,
+  .mp-faq summary::after {
+    transition: none;
+  }
+}

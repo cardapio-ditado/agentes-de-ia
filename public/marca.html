@@ -24,15 +24,13 @@
     <meta property="og:image" content="https://brasafood.app/img/logo-brasa-food.png" />
     <meta property="og:image:alt" content="Brasa Food" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#1a1005" />
+    <meta name="theme-color" content="#f7ece0" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/landing.css" />
+    <!-- As duas fontes do título e a arte do herói: é o que aparece primeiro. -->
+    <link rel="preload" href="/fonts/archivo-display-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/fraunces-titulo-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/img/marca/ditado-fogo-no-padrao.webp" as="image" type="image/webp" />
+    <link rel="stylesheet" href="/marca.css" />
     <link rel="icon" type="image/png" href="/img/favicon-brasa-food.png" />
     <link rel="apple-touch-icon" href="/img/favicon-brasa-food.png" />
   </head>
@@ -46,410 +44,404 @@
       O número é o mesmo de /js/contato.js. Aqui ele está escrito no link
       (e não montado por JS) para o botão funcionar mesmo se o script não
       carregar; se o número mudar, troque nos dois lugares.
+
+      O visual é próprio (marca.css): creme, verde e terracota, as cores das
+      artes do Ditado Brasa & Bar — e não o escuro da landing.
     -->
 
-    <!-- ============ Topo ============ -->
-    <header class="lp-topo" id="lp-topo">
-      <a class="lp-marca" href="/">
-        <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" />
-        <span>Brasa <strong>Food</strong></span>
-      </a>
-      <nav class="lp-nav" aria-label="Seções">
-        <a href="#leva">O que você leva</a>
-        <a href="#como">Como funciona</a>
-        <a href="#preco">Preço</a>
-      </nav>
-      <div class="lp-acoes">
+    <header class="mp-topo">
+      <div class="mp-caixa mp-topo-dentro">
+        <a class="mp-nome" href="#topo">
+          <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="19" height="26" />
+          Marca Pronta
+        </a>
         <a
-          class="lp-cta"
+          class="mp-botao mp-botao-p"
           href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
           target="_blank"
           rel="noopener"
-          >Quero minha vaga</a
+          >Chamar no WhatsApp</a
         >
       </div>
     </header>
 
-    <!-- ============ Herói ============ -->
-    <section class="lp-heroi">
-      <div class="lp-brasas" aria-hidden="true"></div>
-      <div class="lp-heroi-conteudo">
-        <p class="lp-rotulo">Marca Pronta · para bares e restaurantes</p>
-        <h1>Sua arte pronta em 5&nbsp;minutos. Sem&nbsp;agência.</h1>
-        <p class="lp-sub">
-          Em uma call de <strong>até 2 horas</strong> eu sento com você, monto o
-          manual da sua marca e deixo <strong>3 skills de design</strong>
-          funcionando no seu Claude. Daí pra frente você pede a arte e ela sai
-          com a cara da sua casa.
-        </p>
-        <div class="lp-heroi-botoes">
-          <a
-            class="lp-cta lp-cta-g"
-            href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
-            target="_blank"
-            rel="noopener"
-            >Quero minha vaga</a
-          >
-          <a class="lp-fantasma" href="#leva">Ver o que você leva</a>
+    <main id="topo">
+      <!-- ============ Herói ============ -->
+      <section class="mp-heroi">
+        <div class="mp-caixa mp-heroi-grade">
+          <div class="mp-heroi-texto">
+            <h1 class="mp-h1">
+              <span class="mp-h1-serifa">Sua arte pronta em</span>
+              <span class="mp-h1-display">5 minutos.</span>
+              <span class="mp-h1-serifa">Sem agência.</span>
+            </h1>
+            <p class="mp-heroi-lide">
+              Em uma call de até 2 horas, eu monto com você o manual da sua marca
+              e deixo 3 skills de design funcionando no seu Claude. Depois, você
+              pede a arte numa frase e ela sai com a cara da sua casa.
+            </p>
+            <div class="mp-heroi-acoes">
+              <a
+                class="mp-botao"
+                href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
+                target="_blank"
+                rel="noopener"
+                >Chamar no WhatsApp</a
+              >
+              <a class="mp-elo" href="#leva">Ver o que você leva</a>
+            </div>
+            <p class="mp-heroi-preco">R$ 497, uma vez só. Para bares e restaurantes.</p>
+          </div>
+
+          <!-- As duas artes têm o mesmo tamanho e o mesmo enquadramento: uma
+               fica por cima da outra, e --pos diz onde a de cima é cortada. -->
+          <figure class="mp-heroi-arte">
+            <figcaption class="mp-comparar-legenda">
+              Arraste para comparar. Mesmo prato, mesma frase: o que muda é ter um
+              manual da marca.
+            </figcaption>
+            <div class="mp-comparar" data-comparar>
+              <img
+                src="/img/marca/ditado-fogo-no-padrao.webp"
+                alt="Arte do Ditado no padrão da casa: fundo creme, letras verdes e a carne em destaque"
+                width="720"
+                height="1279"
+                fetchpriority="high"
+              />
+              <img
+                class="mp-comparar-antes"
+                src="/img/marca/ditado-fogo-sem-padrao.webp"
+                alt="A mesma arte sem padrão: letras douradas, chamas, coroa e raios disputando espaço"
+                width="720"
+                height="1279"
+              />
+              <span class="mp-comparar-rotulo mp-comparar-rotulo-antes">Sem padrão</span>
+              <span class="mp-comparar-rotulo mp-comparar-rotulo-depois">No padrão da casa</span>
+              <span class="mp-comparar-linha" aria-hidden="true">
+                <span class="mp-comparar-pega">
+                  <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+                    <path d="M8 6l-5 5 5 5M14 6l5 5-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value="50"
+                aria-label="Comparar as duas artes: à esquerda, sem padrão; à direita, no padrão da casa"
+              />
+            </div>
+          </figure>
         </div>
-        <p class="lp-selo">Pagamento único · sem mensalidade · feito por quem toca bar desde 2008</p>
-      </div>
-    </section>
+      </section>
 
-    <!-- ============ A dor ============ -->
-    <section class="lp-secao lp-dor">
-      <h2>Todo mês o mesmo boleto pela mesma arte</h2>
-      <p class="lp-secao-sub">
-        Post de promoção, story da programação, arte de data comemorativa. Você
-        paga de novo por um trabalho que se repete.
-      </p>
-      <div class="lp-cards-3">
-        <article class="lp-card">
-          <span class="lp-emoji">💸</span>
-          <h3>Mensalidade que não acaba</h3>
-          <p>
-            Agência ou designer cobra todo mês. No fim do ano, você pagou caro
-            por um punhado de artes parecidas.
-          </p>
-        </article>
-        <article class="lp-card">
-          <span class="lp-emoji">⏳</span>
-          <h3>A promoção é hoje, a arte chega quinta</h3>
-          <p>
-            Você decide a ação na terça de manhã e fica esperando alguém abrir o
-            arquivo. O movimento não espera.
-          </p>
-        </article>
-        <article class="lp-card">
-          <span class="lp-emoji">🎭</span>
-          <h3>Cada post com uma cara</h3>
-          <p>
-            Quando aperta, alguém faz correndo no celular. Cor errada, fonte
-            diferente, logo esticado. A casa perde identidade.
-          </p>
-        </article>
-      </div>
-    </section>
+      <!-- ============ A dor ============ -->
+      <section class="mp-secao">
+        <div class="mp-caixa">
+          <h2 class="mp-h2">Todo mês o mesmo boleto pela mesma arte.</h2>
+          <div class="mp-dores">
+            <article class="mp-dor">
+              <h3>A mensalidade não acaba</h3>
+              <p>
+                Agência ou designer cobra todo mês por um trabalho que se repete:
+                promoção, programação, data comemorativa.
+              </p>
+            </article>
+            <article class="mp-dor">
+              <h3>A promoção é hoje, a arte chega quinta</h3>
+              <p>
+                Você decide a ação de manhã e fica esperando alguém abrir o
+                arquivo. O movimento não espera.
+              </p>
+            </article>
+            <article class="mp-dor">
+              <h3>Cada post sai com uma cara</h3>
+              <p>
+                Na pressa, alguém faz no celular. Cor errada, fonte diferente,
+                logo esticado. A casa perde identidade.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
 
-    <!-- ============ O que você leva ============ -->
-    <section class="lp-secao lp-modulos" id="leva">
-      <p class="lp-rotulo">O que você leva</p>
-      <h2>Sai da call com tudo funcionando</h2>
-      <p class="lp-secao-sub">
-        Skill é um molde que ensina o Claude a fazer arte do jeito da sua casa.
-        Você escreve “chope em dobro na quinta” e ele entrega no seu padrão.
-      </p>
-      <div class="lp-cards-3">
-        <article class="lp-card lp-card-ativo">
-          <span class="lp-emoji">📕</span>
-          <h3>Manual da marca</h3>
-          <p>
-            O documento que faltava: suas cores, suas fontes, como usar o logo e
-            o tom de voz da casa.
-          </p>
-          <ul>
-            <li>Feito junto com você, na call</li>
-            <li>Serve para qualquer fornecedor que for mexer na sua marca</li>
-          </ul>
-        </article>
-        <article class="lp-card lp-card-ativo">
-          <span class="lp-emoji">🔥</span>
-          <h3>Skill de promoção</h3>
-          <p>
-            Post de feed para oferta, combo e ação do dia, sempre no mesmo
-            padrão visual.
-          </p>
-          <ul>
-            <li>Você escreve a promoção em uma frase</li>
-            <li>Preço e validade em destaque</li>
-          </ul>
-        </article>
-        <article class="lp-card lp-card-ativo">
-          <span class="lp-emoji">📅</span>
-          <h3>Skill de programação</h3>
-          <p>
-            O story da semana: quem toca, que dia, que horas. Toda segunda, em
-            minutos.
-          </p>
-          <ul>
-            <li>Formato de story, pronto para postar</li>
-            <li>Também serve para o status do WhatsApp</li>
-          </ul>
-        </article>
-        <article class="lp-card lp-card-ativo">
-          <span class="lp-emoji">🎉</span>
-          <h3>Skill de data comemorativa</h3>
-          <p>
-            Dia das Mães, jogo do Brasil, aniversário da casa. A arte sai sem
-            parecer banco de imagem.
-          </p>
-          <ul>
-            <li>Feed e story</li>
-            <li>Com as suas cores, não as do modelo pronto</li>
-          </ul>
-        </article>
-        <article class="lp-card">
-          <span class="lp-emoji">🎥</span>
-          <h3>Gravação da call</h3>
-          <p>
-            Tudo o que a gente fizer fica gravado. Esqueceu um passo, é só
-            assistir de novo.
-          </p>
-        </article>
-        <article class="lp-card">
-          <span class="lp-emoji">💬</span>
-          <h3>7 dias de suporte</h3>
-          <p>
-            Travou depois da call? Me chama no WhatsApp na primeira semana que
-            eu destravo com você.
-          </p>
-        </article>
-      </div>
-    </section>
+      <!-- ============ O que você leva ============ -->
+      <section class="mp-secao mp-secao-faixa" id="leva">
+        <div class="mp-caixa mp-leva">
+          <div class="mp-leva-intro">
+            <h2 class="mp-h2">Você sai da call com tudo funcionando.</h2>
+            <p class="mp-lide">
+              Skill é um molde que ensina o Claude a fazer arte do jeito da sua
+              casa. Você escreve o que precisa e ele entrega no seu padrão.
+            </p>
+            <div class="mp-pedido">
+              <p class="mp-pedido-fala">
+                <span class="mp-pedido-quem">Você escreve</span>
+                <span class="mp-pedido-balao">Story pra sexta: chopp gelado e modão.</span>
+              </p>
+              <img
+                src="/img/marca/ditado-chopp.webp"
+                alt="Story do Ditado: Chopp gelado e Modão"
+                width="720"
+                height="1177"
+                loading="lazy"
+              />
+            </div>
+          </div>
 
-    <!-- ============ Artes de exemplo ============
-      Artes reais do Ditado Brasa & Bar. As imagens ficam em /img/marca/ e
-      são servidas com cache de um ano (regra de /img/ no vercel.json): para
-      trocar uma arte, suba o arquivo com OUTRO nome e mude o src aqui.
-    -->
-    <section class="lp-secao" id="exemplos">
-      <p class="lp-rotulo">Na prática</p>
-      <h2>A mesma arte, duas caras</h2>
-      <p class="lp-secao-sub">
-        Mesmo prato, mesma frase. O que muda é ter um manual da marca mandando
-        no resultado.
-      </p>
-      <div class="lp-antes-depois">
-        <figure>
-          <img
-            src="/img/marca/ditado-fogo-sem-padrao.jpg"
-            alt="Arte do Ditado sem padrão: letras douradas, chamas, coroa e raios disputando espaço"
-            width="720"
-            height="1279"
-            loading="lazy"
-          />
-          <figcaption class="lp-ad-nao">Sem padrão</figcaption>
-        </figure>
-        <figure>
-          <img
-            src="/img/marca/ditado-fogo-no-padrao.jpg"
-            alt="A mesma arte no padrão da casa: fundo creme, letras verdes e a carne em destaque"
-            width="720"
-            height="1279"
-            loading="lazy"
-          />
-          <figcaption class="lp-ad-sim">No padrão da casa</figcaption>
-        </figure>
-      </div>
+          <dl class="mp-itens">
+            <div class="mp-item">
+              <dt>Manual da marca</dt>
+              <dd>
+                Suas cores, suas fontes, como usar o logo e o tom de voz da casa.
+                Serve para qualquer fornecedor que for mexer na sua marca.
+              </dd>
+            </div>
+            <div class="mp-item">
+              <dt>Skill de promoção</dt>
+              <dd>Post de oferta, combo e ação do dia, com preço e validade em destaque.</dd>
+            </div>
+            <div class="mp-item">
+              <dt>Skill de programação</dt>
+              <dd>O story da semana: quem toca, que dia, que horas. Toda segunda, em minutos.</dd>
+            </div>
+            <div class="mp-item">
+              <dt>Skill de data comemorativa</dt>
+              <dd>Dia das Mães, jogo do Brasil, aniversário da casa. Nas suas cores, não nas do modelo pronto.</dd>
+            </div>
+            <div class="mp-item">
+              <dt>Gravação da call</dt>
+              <dd>Tudo o que a gente fizer fica gravado. Esqueceu um passo, é só assistir de novo.</dd>
+            </div>
+            <div class="mp-item">
+              <dt>7 dias de suporte</dt>
+              <dd>Travou na primeira semana? Me chama no WhatsApp que eu destravo com você.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
 
-      <h3 class="lp-galeria-titulo">E o padrão se repete em toda arte</h3>
-      <div class="lp-galeria">
-        <img
-          src="/img/marca/ditado-parmegiana.jpg"
-          alt="Arte do Ditado: parmegiana com a frase É de se derreter"
-          width="720"
-          height="1080"
-          loading="lazy"
-        />
-        <img
-          src="/img/marca/ditado-chopp.jpg"
-          alt="Story do Ditado: Chopp gelado e Modão"
-          width="720"
-          height="1177"
-          loading="lazy"
-        />
-        <img
-          src="/img/marca/ditado-sobremesa.jpg"
-          alt="Arte do Ditado: sobremesa com a frase Sempre cabe um final feliz"
-          width="720"
-          height="1080"
-          loading="lazy"
-        />
-      </div>
-      <p class="lp-nota">
-        Artes reais do Ditado Brasa &amp; Bar, em Cuiabá. É o mesmo método que
-        você leva na call.
-      </p>
-    </section>
+      <!-- ============ Artes ============
+        Artes reais do Ditado Brasa & Bar. As imagens ficam em /img/marca/ e
+        são servidas com cache de um ano (regra de /img/ no vercel.json): para
+        trocar uma arte, suba o arquivo com OUTRO nome e mude o src aqui.
+      -->
+      <section class="mp-secao" id="artes">
+        <div class="mp-caixa mp-artes">
+          <div class="mp-artes-texto">
+            <h2 class="mp-h2">O padrão se repete em toda arte.</h2>
+            <p class="mp-lide">
+              Artes reais do Ditado Brasa &amp; Bar, em Cuiabá. Prato diferente,
+              frase diferente, e dá para ver de longe que é a mesma casa. É esse
+              método que você leva na call.
+            </p>
+          </div>
+          <div class="mp-artes-par">
+            <img
+              src="/img/marca/ditado-parmegiana.webp"
+              alt="Arte do Ditado: parmegiana com a frase É de se derreter"
+              width="720"
+              height="1080"
+              loading="lazy"
+            />
+            <img
+              src="/img/marca/ditado-sobremesa.webp"
+              alt="Arte do Ditado: sobremesa com a frase Sempre cabe um final feliz"
+              width="720"
+              height="1080"
+              loading="lazy"
+            />
+          </div>
+        </div>
+      </section>
 
-    <!-- ============ Como funciona ============ -->
-    <section class="lp-secao lp-como" id="como">
-      <h2>Três passos, uma tarde</h2>
-      <div class="lp-passos">
-        <article class="lp-passo">
-          <span class="lp-numero">1</span>
-          <h3>Você manda o material</h3>
-          <p>
-            Um formulário rápido antes da call: logo, cores, fotos do lugar e
-            dos pratos, cardápio e duas ou três referências que você gosta.
+      <!-- ============ Como funciona ============ -->
+      <section class="mp-secao mp-secao-faixa" id="como">
+        <div class="mp-caixa">
+          <h2 class="mp-h2">Três passos, uma tarde.</h2>
+          <ol class="mp-passos">
+            <li class="mp-passo">
+              <h3>Você manda o material</h3>
+              <p>
+                Um formulário rápido antes da call: logo, cores, fotos do lugar e
+                dos pratos, cardápio e duas ou três referências que você gosta.
+              </p>
+            </li>
+            <li class="mp-passo">
+              <h3>A gente senta junto</h3>
+              <p>
+                Call de até 2 horas, por vídeo. Eu chego com a base pronta, a
+                gente ajusta ao vivo e você testa cada skill antes de desligar.
+              </p>
+            </li>
+            <li class="mp-passo">
+              <h3>Você pede, a arte sai</h3>
+              <p>
+                No dia seguinte já é você quem faz. Uma frase no Claude e a arte
+                vem no padrão da casa.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============ Para quem é ============ -->
+      <section class="mp-secao" id="pra-quem">
+        <div class="mp-caixa">
+          <h2 class="mp-h2">Sem enrolação: pra quem é.</h2>
+          <div class="mp-quem">
+            <div>
+              <h3>É pra você se</h3>
+              <ul class="mp-lista mp-lista-sim">
+                <li>Paga agência ou designer só para fazer arte de post</li>
+                <li>Já tem logo e fotos reais do lugar e dos pratos</li>
+                <li>Topa escrever uma frase para pedir a arte</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Não é pra você se</h3>
+              <ul class="mp-lista mp-lista-nao">
+                <li>Quer alguém que poste e responda por você</li>
+                <li>Precisa de tráfego pago ou gravação de vídeo</li>
+                <li>Ainda não tem logo nem foto nenhuma da casa</li>
+              </ul>
+            </div>
+          </div>
+          <p class="mp-quem-nota">
+            Isto substitui a parte de arte do seu marketing. Anúncio, vídeo e
+            gestão de rede social continuam sendo outro serviço.
           </p>
-        </article>
-        <article class="lp-passo">
-          <span class="lp-numero">2</span>
-          <h3>A gente senta junto</h3>
-          <p>
-            Call de até 2 horas, por vídeo. Eu chego com a base pronta, a gente
-            ajusta ao vivo e você testa cada skill antes de desligar.
-          </p>
-        </article>
-        <article class="lp-passo">
-          <span class="lp-numero">3</span>
-          <h3>Você pede, a arte sai</h3>
-          <p>
-            No dia seguinte já é você quem faz. Uma frase no Claude e a arte
-            vem no padrão da casa.
-          </p>
-        </article>
-      </div>
-    </section>
+        </div>
+      </section>
 
-    <!-- ============ Para quem é ============ -->
-    <section class="lp-secao lp-dor" id="pra-quem">
-      <h2>Sem enrolação: pra quem é</h2>
-      <div class="lp-cards-3 lp-duas">
-        <article class="lp-card lp-card-ativo">
-          <h3>É pra você se…</h3>
-          <ul class="lp-lista-sim">
-            <li>Paga agência ou designer só para fazer arte de post</li>
-            <li>Já tem logo e fotos reais do lugar e dos pratos</li>
-            <li>Topa escrever uma frase para pedir a arte</li>
-          </ul>
-        </article>
-        <article class="lp-card">
-          <h3>Não é pra você se…</h3>
-          <ul class="lp-lista-nao">
-            <li>Quer alguém que poste e responda por você</li>
-            <li>Precisa de tráfego pago ou gravação de vídeo</li>
-            <li>Ainda não tem logo nem foto nenhuma da casa</li>
-          </ul>
-        </article>
-      </div>
-      <p class="lp-nota">
-        Isto substitui a parte de arte do seu marketing. Anúncio, vídeo e
-        gestão de rede social continuam sendo outro serviço.
-      </p>
-    </section>
+      <!-- ============ Preço ============ -->
+      <section class="mp-secao mp-preco" id="preco">
+        <div class="mp-caixa mp-preco-grade">
+          <div>
+            <h2 class="mp-h2">Paga uma vez, usa todo dia.</h2>
+            <p class="mp-preco-lide">
+              Sem contrato, sem fidelidade e sem mensalidade comigo. As skills
+              ficam na sua conta, com você.
+            </p>
+          </div>
+          <div>
+            <p class="mp-valor">
+              <span class="mp-valor-numero"><small>R$</small>497</span>
+              <span class="mp-valor-vez">uma vez</span>
+            </p>
+            <p class="mp-preco-vagas">Valor de lançamento, para as 5 primeiras casas. Depois, R$ 797.</p>
+            <ul class="mp-inclui">
+              <li>Call de até 2 horas comigo</li>
+              <li>Manual da marca</li>
+              <li>3 skills de design instaladas e testadas</li>
+              <li>Gravação da call</li>
+              <li>7 dias de suporte no WhatsApp</li>
+            </ul>
+            <a
+              class="mp-botao mp-botao-claro"
+              href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
+              target="_blank"
+              rel="noopener"
+              >Chamar no WhatsApp</a
+            >
+            <p class="mp-preco-nota">
+              A assinatura do Claude é contratada direto por você, à parte. Na
+              call a gente vê qual plano faz sentido para o seu uso.
+            </p>
+          </div>
+        </div>
+      </section>
 
-    <!-- ============ Preço ============ -->
-    <section class="lp-secao lp-precos" id="preco">
-      <p class="lp-rotulo">Preço</p>
-      <h2>Paga uma vez, usa todo dia</h2>
-      <p class="lp-secao-sub">Sem contrato, sem fidelidade, sem mensalidade comigo.</p>
-      <div class="lp-planos lp-plano-unico">
-        <article class="lp-plano lp-plano-destaque">
-          <span class="lp-fita">Lançamento · 5 primeiras casas</span>
-          <h3>Call Marca Pronta</h3>
-          <p class="lp-valor"><small>R$</small>497<span> uma vez</span></p>
-          <ul>
-            <li>Call de até 2 horas comigo</li>
-            <li>Manual da marca</li>
-            <li>3 skills de design instaladas e testadas</li>
-            <li>Gravação da call</li>
-            <li>7 dias de suporte no WhatsApp</li>
-          </ul>
+      <!-- ============ Dúvidas ============ -->
+      <section class="mp-secao" id="duvidas">
+        <div class="mp-caixa mp-duvidas">
+          <h2 class="mp-h2">Dúvidas comuns.</h2>
+          <div class="mp-faq">
+            <details>
+              <summary>Preciso saber mexer com IA?</summary>
+              <p>
+                Não. Se você manda mensagem no WhatsApp, você consegue. Na call eu
+                mostro o passo a passo e você faz as primeiras artes comigo.
+              </p>
+            </details>
+            <details>
+              <summary>Preciso pagar o Claude?</summary>
+              <p>
+                Sim. A conta do Claude é sua e a assinatura é paga direto para a
+                Anthropic, sem passar por mim. Assim as skills ficam com você, não
+                presas a um fornecedor.
+              </p>
+            </details>
+            <details>
+              <summary>E se eu não tiver logo ou foto boa?</summary>
+              <p>
+                Sem logo, a call não rende: resolva isso primeiro. Sem foto boa, a
+                arte sai fraca. Me chama antes que eu te digo o mínimo que precisa
+                ter.
+              </p>
+            </details>
+            <details>
+              <summary>Dá para pedir outras skills depois?</summary>
+              <p>
+                Dá. Cardápio, placa de mesa, arte de vaga de emprego. A gente
+                combina à parte, depois que as três primeiras estiverem rodando.
+              </p>
+            </details>
+            <details>
+              <summary>Como eu pago e agendo?</summary>
+              <p>
+                Você me chama no WhatsApp, eu confirmo se faz sentido para a sua
+                casa e mando o link de pagamento e o formulário. A call entra na
+                agenda assim que o material chegar.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Chamada final ============ -->
+      <section class="mp-final" id="contato">
+        <div class="mp-caixa mp-final-dentro">
+          <h2 class="mp-h2 mp-final-titulo">Três perguntas e eu te digo se resolve.</h2>
+          <p>Me chama no WhatsApp. Se a call não servir para a sua casa, eu falo.</p>
           <a
-            class="lp-cta"
-            href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
-            target="_blank"
-            rel="noopener"
-            >Quero minha vaga</a
-          >
-        </article>
-      </div>
-      <p class="lp-nota">
-        Depois das 5 primeiras, o valor passa a R$ 797. A assinatura do Claude
-        é contratada direto por você, à parte; na call a gente vê qual plano
-        faz sentido para o seu uso.
-      </p>
-    </section>
-
-    <!-- ============ Dúvidas ============ -->
-    <section class="lp-secao" id="duvidas">
-      <h2>Dúvidas comuns</h2>
-      <div class="lp-faq">
-        <details>
-          <summary>Preciso saber mexer com IA?</summary>
-          <p>
-            Não. Se você manda mensagem no WhatsApp, você consegue. Na call eu
-            mostro o passo a passo e você faz as primeiras artes comigo.
-          </p>
-        </details>
-        <details>
-          <summary>Preciso pagar o Claude?</summary>
-          <p>
-            Sim, a conta do Claude é sua e a assinatura é paga direto para a
-            Anthropic, sem passar por mim. Assim as skills ficam com você, não
-            presas a um fornecedor.
-          </p>
-        </details>
-        <details>
-          <summary>E se eu não tiver logo ou foto boa?</summary>
-          <p>
-            Sem logo, a call não rende: resolva isso primeiro. Sem foto boa, a
-            arte sai fraca, então me chama antes que eu te digo o mínimo que
-            precisa ter.
-          </p>
-        </details>
-        <details>
-          <summary>Dá para pedir outras skills depois?</summary>
-          <p>
-            Dá. Cardápio, placa de mesa, arte de vaga de emprego. A gente
-            combina à parte, depois que as três primeiras estiverem rodando.
-          </p>
-        </details>
-        <details>
-          <summary>Como eu pago e agendo?</summary>
-          <p>
-            Você me chama no WhatsApp, eu confirmo se faz sentido para a sua
-            casa, mando o link de pagamento e o formulário. A call entra na
-            agenda assim que o material chegar.
-          </p>
-        </details>
-      </div>
-    </section>
-
-    <!-- ============ Chamada final ============ -->
-    <section class="lp-secao lp-contato" id="contato">
-      <div class="lp-contato-caixa">
-        <h2>Vamos acender a sua marca?</h2>
-        <p>
-          Me chama no WhatsApp. Em três perguntas eu te digo se a call resolve
-          o seu caso — e se não resolver, eu falo.
-        </p>
-        <p class="lp-contato-botao">
-          <a
-            class="lp-cta lp-cta-g"
+            class="mp-botao"
             href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
             target="_blank"
             rel="noopener"
             >Chamar no WhatsApp</a
           >
+        </div>
+      </section>
+    </main>
+
+    <footer class="mp-rodape">
+      <div class="mp-caixa mp-rodape-dentro">
+        <div>
+          <a class="mp-rodape-marca" href="/">
+            <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="16" height="22" />
+            Brasa Food
+          </a>
+          <p class="mp-rodape-id">
+            Kadu Meoli, Cuiabá / MT<br />
+            <a href="mailto:kadumeoli@gmail.com">kadumeoli@gmail.com</a><br />
+            <a href="https://wa.me/5565981382139">(65) 98138-2139</a>
+          </p>
+        </div>
+        <nav class="mp-rodape-elos" aria-label="Rodapé">
+          <a href="/">Conheça o Brasa Food</a>
+          <a href="https://instagram.com/kadumeoli" target="_blank" rel="noopener">Instagram</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/termos">Termos</a>
+        </nav>
+        <p class="mp-rodape-aviso">
+          Claude é um produto da Anthropic. A Brasa Food é independente e não tem
+          vínculo com a Anthropic.
         </p>
       </div>
-    </section>
-
-    <footer class="lp-rodape">
-      <div class="lp-rodape-marca">
-        <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" />
-        <span>Brasa <strong>Food</strong></span>
-      </div>
-      <div class="lp-rodape-legal">
-        <a href="/">Conheça o Brasa Food</a>
-        <a href="/privacidade">Privacidade</a>
-        <a href="/termos">Termos</a>
-        <a href="https://instagram.com/kadumeoli" target="_blank" rel="noopener">Instagram</a>
-      </div>
-      <p class="lp-rodape-id">
-        Kadu Meoli · Cuiabá / MT ·
-        <a href="mailto:kadumeoli@gmail.com">kadumeoli@gmail.com</a> ·
-        <a href="https://wa.me/5565981382139">(65) 98138-2139</a>
-      </p>
-      <p class="lp-rodape-id">
-        Claude é um produto da Anthropic. A Brasa Food é independente e não tem
-        vínculo com a Anthropic.
-      </p>
     </footer>
 
-    <script type="module" src="/js/landing.js"></script>
+    <script type="module" src="/js/marca.js"></script>
   </body>
 </html>

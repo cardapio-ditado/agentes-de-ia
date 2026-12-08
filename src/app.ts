@@ -7172,6 +7172,8 @@ const TIPOS: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  // As fontes da página /marca moram em /fonts/ (ver public/marca.css).
+  ".woff2": "font/woff2",
   // Sem estes dois, robots.txt e sitemap.xml saem como
   // application/octet-stream e o buscador os ignora — servidos, mas inúteis.
   ".txt": "text/plain; charset=utf-8",
