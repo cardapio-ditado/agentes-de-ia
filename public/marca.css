@@ -992,6 +992,69 @@ ol {
   outline-offset: 2px;
 }
 
+.mp-opcao input:disabled,
+.mp-dia input:disabled {
+  cursor: not-allowed;
+}
+.mp-opcao input:disabled + span,
+.mp-dia input:disabled + span {
+  opacity: 0.42;
+  text-decoration: line-through;
+  background: transparent;
+}
+
+/* Dias da agenda: todos à vista, em grade (quatro por linha no celular).
+   Fileira que desliza esconderia metade das datas. */
+.mp-dias {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 10px;
+}
+.mp-dia {
+  position: relative;
+  cursor: pointer;
+}
+.mp-dia input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mp-dia span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px 11px;
+  border: 1.5px solid rgba(63, 74, 40, 0.42);
+  border-radius: 14px;
+  background: #fffaf3;
+  line-height: 1.15;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.mp-dia small {
+  margin: 0;
+  font-size: 13.5px;
+  color: inherit;
+  opacity: 0.78;
+}
+.mp-dia b {
+  font-weight: 600;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.mp-dia input:checked + span {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: var(--creme);
+}
+.mp-dia input:focus-visible + span {
+  outline: 3px solid var(--terracota);
+  outline-offset: 2px;
+}
+
 /* Lista de arquivos: caixas de marcar de verdade, grandes o bastante. */
 .mp-marcar {
   margin-top: 8px;
@@ -1168,6 +1231,7 @@ ol {
   }
   .mp-botao,
   .mp-opcao span,
+  .mp-dia span,
   .mp-faq summary::before,
   .mp-faq summary::after {
     transition: none;

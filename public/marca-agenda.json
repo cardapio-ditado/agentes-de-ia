@@ -1,0 +1,4 @@
+{
+  "_leia": "Horarios ja ocupados da call Marca Pronta. Cada item some da agenda em /marca/briefing. Use AAAA-MM-DDT10 para o horario das 10h as 12h, AAAA-MM-DDT16 para o das 16h as 18h, ou so AAAA-MM-DD para fechar o dia inteiro. Exemplo: [\"2026-12-15T10\", \"2026-12-25\"]",
+  "ocupados": []
+}

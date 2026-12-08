@@ -172,11 +172,29 @@
           </label>
         </fieldset>
 
+        <!-- A agenda: dois horários por dia, todos os dias. Os dias são
+             montados por /js/marca-briefing.js (próximas duas semanas, no
+             fuso de Cuiabá); o que já está ocupado vem de /marca-agenda.json. -->
         <fieldset class="mp-grupo">
           <legend>A call</legend>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-dia">
+            <span id="mp-rot-dia">Escolha o dia</span>
+            <div class="mp-dias" id="mp-dias"></div>
+          </div>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-hora">
+            <span id="mp-rot-hora">E o horário</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="horario" value="T10" /><span>10h às 12h</span></label>
+              <label class="mp-opcao"><input type="radio" name="horario" value="T16" /><span>16h às 18h</span></label>
+            </div>
+            <small id="mp-agenda-nota">
+              Horário de Cuiabá, 1 hora a menos que Brasília. A data vale depois
+              que eu confirmar no WhatsApp.
+            </small>
+          </div>
           <label class="mp-campo">
-            <span>Melhores dias e horários</span>
-            <input type="text" name="agenda" maxlength="100" placeholder="Terça ou quarta de manhã, por exemplo" />
+            <span>Nenhum desses serve? Sugira outro</span>
+            <input type="text" name="agenda" maxlength="100" placeholder="Sábado depois das 14h, por exemplo" />
           </label>
         </fieldset>
 
