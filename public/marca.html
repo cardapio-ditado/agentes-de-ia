@@ -60,6 +60,7 @@
           href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
           target="_blank"
           rel="noopener"
+          data-cta-pagar
           >Chamar no WhatsApp</a
         >
       </div>
@@ -86,6 +87,7 @@
                 href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20uma%20vaga%20na%20call%20Marca%20Pronta."
                 target="_blank"
                 rel="noopener"
+                data-cta-pagar
                 >Chamar no WhatsApp</a
               >
               <a class="mp-elo" href="#leva">Ver o que você leva</a>
@@ -460,10 +462,16 @@
             </details>
             <details>
               <summary>Como eu pago e agendo?</summary>
-              <p>
+              <p data-sem-pagamento>
                 Você me chama no WhatsApp, eu confirmo se faz sentido para a sua
                 casa e mando o link de pagamento e o formulário. A call entra na
                 agenda assim que o material chegar.
+              </p>
+              <!-- Com o pagamento pelo site ligado, js/marca.js troca a resposta por esta. -->
+              <p data-com-pagamento hidden>
+                Aqui mesmo: você paga com Pix ou cartão e, assim que o pagamento
+                cai, já escolhe o dia da call e manda o material. Se quiser tirar
+                uma dúvida antes, me chama no WhatsApp.
               </p>
             </details>
           </div>

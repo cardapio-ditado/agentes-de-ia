@@ -92,8 +92,9 @@ if (comparador) {
 }
 
 // ---------- Pagar pelo site ----------
-// Com o pagamento ligado no servidor (chave do Asaas configurada), a seção de
-// preço ganha o botão de pagar e o WhatsApp vira a segunda opção. Sem resposta
+// Com o pagamento ligado no servidor (chave do Asaas de produção), os botões
+// do topo e a seção de preço passam a levar para /marca/pagar e o WhatsApp
+// vira a segunda opção. Sem resposta
 // ou com o pagamento desligado, a página fica como sempre foi.
 const pagar = document.querySelector("[data-pagar]");
 if (pagar) {
@@ -103,6 +104,16 @@ if (pagar) {
       // Em modo de teste (chave de sandbox) o botão não aparece para o público.
       if (!corpo?.data?.ativo || corpo.data.teste) return;
       pagar.hidden = false;
+      // Os botões do topo passam a vender direto; o WhatsApp continua na seção
+      // final, para quem quer tirar dúvida antes de pagar.
+      for (const botao of document.querySelectorAll("[data-cta-pagar]")) {
+        botao.href = "/marca/pagar";
+        botao.removeAttribute("target");
+        botao.removeAttribute("rel");
+        botao.textContent = "Garantir minha vaga";
+      }
+      for (const no of document.querySelectorAll("[data-sem-pagamento]")) no.hidden = true;
+      for (const no of document.querySelectorAll("[data-com-pagamento]")) no.hidden = false;
       const whats = document.querySelector("[data-whats-do-preco]");
       if (whats) {
         whats.classList.remove("mp-botao", "mp-botao-claro");
