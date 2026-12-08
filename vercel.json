@@ -52,6 +52,10 @@
       "destination": "/vaga.html"
     },
     {
+      "source": "/marca",
+      "destination": "/marca.html"
+    },
+    {
       "source": "/app",
       "destination": "/app.html"
     },
