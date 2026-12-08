@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Administração — Marca Pronta | Brasa Food</title>
+    <!-- Área da equipe: fora da busca e fora do sitemap. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f7ece0" />
+    <link rel="preload" href="/fonts/fraunces-titulo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/marca.css" />
+    <link rel="icon" type="image/png" href="/img/favicon-brasa-food.png" />
+    <link rel="apple-touch-icon" href="/img/favicon-brasa-food.png" />
+  </head>
+  <body>
+    <!--
+      Administração da Marca Pronta (/marca/admin): a agenda das calls, os
+      clientes, a pasta de cada um e as anotações.
+
+      Esta página não traz dado nenhum: é uma casca. Tudo vem de
+      /v1/admin/marca-pronta, que só responde para quem entrou com uma conta
+      da equipe Brasa Food (a mesma sessão do painel, guardada por /js/api.js).
+      A tela é montada por /js/marca-admin.js.
+    -->
+    <header class="mp-topo">
+      <div class="mp-caixa mp-topo-dentro">
+        <a class="mp-nome" href="#/">
+          <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="19" height="26" />
+          Marca Pronta
+        </a>
+        <button type="button" class="mp-elo mp-botao-texto mp-topo-elo" id="adm-sair" hidden>Sair</button>
+      </div>
+    </header>
+
+    <main class="mp-caixa mp-adm" id="adm">
+      <p class="mp-lide" id="adm-carregando">Carregando…</p>
+
+      <noscript>
+        <p class="mp-form-aviso">Esta área precisa de JavaScript.</p>
+      </noscript>
+
+      <!-- Entrar: a mesma conta do painel do Brasa Food. -->
+      <section id="adm-entrar" hidden>
+        <h1 class="mp-h2">Administração.</h1>
+        <p class="mp-lide">Entre com a sua conta do Brasa Food.</p>
+        <form class="mp-form mp-adm-login" id="adm-login">
+          <label class="mp-campo">
+            <span>E-mail</span>
+            <input type="email" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false" />
+          </label>
+          <label class="mp-campo">
+            <span>Senha</span>
+            <input type="password" name="senha" required autocomplete="current-password" />
+          </label>
+          <p class="mp-form-erro" id="adm-login-erro" role="alert" hidden></p>
+          <button type="submit" class="mp-botao mp-form-enviar">Entrar</button>
+        </form>
+      </section>
+
+      <!-- Tela inicial: agenda + clientes. -->
+      <section id="adm-painel" hidden>
+        <h1 class="mp-h2">Agenda das calls.</h1>
+        <p class="mp-lide">
+          Toque num horário livre para fechar, ou num fechado para abrir. Horário
+          com nome é call marcada: toque para ver o cliente.
+        </p>
+        <div class="mp-adm-agenda" id="adm-agenda"></div>
+
+        <h2 class="mp-h2 mp-adm-secao">Clientes.</h2>
+        <div class="mp-adm-clientes" id="adm-clientes"></div>
+      </section>
+
+      <!-- Um cliente. -->
+      <section id="adm-cliente" hidden></section>
+
+      <p class="mp-form-erro mp-adm-erro" id="adm-erro" role="alert" hidden></p>
+    </main>
+
+    <script type="module" src="/js/marca-admin.js"></script>
+  </body>
+</html>

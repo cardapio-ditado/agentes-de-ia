@@ -364,7 +364,18 @@ import { db } from "./supabase.js";
 import { rodarCiclo } from "./ciclos.js";
 import { chamadaLocal } from "./origemLocal.js";
 import { LIMITES_DURAVEIS, type LimiteDuravel } from "./limiteDeRitmo.js";
-import { agendaOcupada, criarBriefing, ErroDoBriefing } from "./marcaPronta.js";
+import {
+  abrirClienteDaMarca,
+  agendaOcupada,
+  anotarNoCliente,
+  apagarAnotacao,
+  apagarClienteDaMarca,
+  atualizarClienteDaMarca,
+  criarBriefing,
+  ErroDoBriefing,
+  mudarBloqueio,
+  painelDaMarcaPronta,
+} from "./marcaPronta.js";
 import {
   PedidoInvalido,
   chaveDoLinkConfere,
@@ -1130,7 +1141,15 @@ async function comErroDoBriefing<T>(acao: () => Promise<T>): Promise<T> {
   } catch (e) {
     if (e instanceof ErroDoBriefing) {
       const codigo =
-        e.status === 409 ? "conflito" : e.status === 503 ? "migracao_pendente" : e.status >= 500 ? "internal_error" : "invalid_request";
+        e.status === 404
+          ? "not_found"
+          : e.status === 409
+            ? "conflito"
+            : e.status === 503
+              ? "migracao_pendente"
+              : e.status >= 500
+                ? "internal_error"
+                : "invalid_request";
       throw erro(e.status, codigo, e.message);
     }
     throw e;
@@ -5632,6 +5651,43 @@ async function roteasApi(
     return ok(res, { ok: true });
   }
 
+  // ---- Administração da Marca Pronta (/marca/admin) ----
+  // Agenda das calls, clientes, pastas e anotações. Só a equipe Brasa Food:
+  // aqui aparecem respostas e arquivos de quem comprou a call.
+  if (p[0] === "admin" && p[1] === "marca-pronta") {
+    const acesso = await exigirAdminDaPlataforma(req);
+
+    // GET /v1/admin/marca-pronta — clientes e agenda
+    if (metodo === "GET" && p.length === 2) {
+      return ok(res, await comErroDoBriefing(() => painelDaMarcaPronta()));
+    }
+    // PUT /v1/admin/marca-pronta/agenda — fecha ou abre um horário (ou o dia)
+    if (metodo === "PUT" && p[2] === "agenda" && p.length === 3) {
+      const corpo = (await lerJson(req, 5_000)) as Record<string, unknown>;
+      return ok(res, await comErroDoBriefing(() => mudarBloqueio(corpo)));
+    }
+    if (p.length === 3 && p[2] !== "agenda") {
+      // GET /v1/admin/marca-pronta/:id — o cliente inteiro, com os arquivos da pasta
+      if (metodo === "GET") return ok(res, await comErroDoBriefing(() => abrirClienteDaMarca(p[2]!)));
+      // PATCH /v1/admin/marca-pronta/:id — etapa e/ou call
+      if (metodo === "PATCH") {
+        const corpo = (await lerJson(req, 5_000)) as Record<string, unknown>;
+        return ok(res, await comErroDoBriefing(() => atualizarClienteDaMarca(p[2]!, corpo)));
+      }
+      // DELETE /v1/admin/marca-pronta/:id — apaga arquivos, anotações e briefing
+      if (metodo === "DELETE") return ok(res, await comErroDoBriefing(() => apagarClienteDaMarca(p[2]!)));
+    }
+    // POST /v1/admin/marca-pronta/:id/anotacoes
+    if (metodo === "POST" && p[3] === "anotacoes" && p.length === 4) {
+      const corpo = (await lerJson(req, 20_000)) as Record<string, unknown>;
+      return ok(res, await comErroDoBriefing(() => anotarNoCliente(p[2]!, corpo.texto, acesso.name ?? null)), 201);
+    }
+    // DELETE /v1/admin/marca-pronta/:id/anotacoes/:anotacaoId
+    if (metodo === "DELETE" && p[3] === "anotacoes" && p.length === 5) {
+      return ok(res, await comErroDoBriefing(() => apagarAnotacao(p[2]!, p[4]!)));
+    }
+  }
+
   // GET /v1/admin/resumo — números da carteira inteira
   if (metodo === "GET" && p[0] === "admin" && p[1] === "resumo" && p.length === 2) {
     await exigirAdminDaPlataforma(req);
@@ -7239,6 +7295,7 @@ const PAGINAS_LIMPAS: Record<string, string> = {
   "/termos": "termos.html",
   "/marca": "marca.html",
   "/marca/briefing": "marca-briefing.html",
+  "/marca/admin": "marca-admin.html",
 };
 
 async function servirEstatico(res: ServerResponse, caminho: string): Promise<void> {

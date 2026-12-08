@@ -23,8 +23,9 @@ const CHAVE_RASCUNHO = "marca-pronta:briefing";
 
 // ---------- Agenda da call ----------
 // Dois horários por dia, todos os dias, no relógio de Cuiabá. Ocupado é o
-// que já foi reservado por outro briefing (vem do servidor) mais o que foi
-// fechado à mão em /marca-agenda.json (feriado, compromisso).
+// que vem do servidor — reservado por outro briefing ou fechado na
+// administração (/marca/admin) — mais o que estiver em /marca-agenda.json,
+// o arquivo de antes da administração existir.
 const FUSO = "America/Cuiaba";
 // Dois dias de antecedência: a base da call é preparada antes, com o material.
 const ANTECEDENCIA_DIAS = 2;
@@ -159,8 +160,10 @@ if (form && painel) {
     return `${diaDaSemana(ms, "long").replace("-feira", "")}, ${numero}`;
   };
 
+  // As duas listas falam a mesma língua: "2026-12-10T10" é um horário,
+  // "2026-12-25" é o dia inteiro.
   const livre = (dia, horario) =>
-    !fechadosNaMao.has(dia) && !fechadosNaMao.has(`${dia}${horario}`) && !reservados.has(`${dia}${horario}`);
+    [fechadosNaMao, reservados].every((lista) => !lista.has(dia) && !lista.has(`${dia}${horario}`));
 
   const montarDias = () => {
     if (!caixaDias) return;
@@ -304,6 +307,7 @@ if (form && painel) {
       ["Casa", casa],
       ["Cidade", t("cidade")],
       ["Responsável", t("nome")],
+      ["WhatsApp", t("whatsapp")],
       ["Instagram", t("instagram")],
       ["IA", ia],
       ["Logo", t("logo")],
@@ -350,12 +354,15 @@ if (form && painel) {
     const faltando = [...form.querySelectorAll("[required]")].find((campo) => {
       if (campo.type === "radio") return !form.querySelector(`[name="${campo.name}"]:checked`);
       if (campo.type === "checkbox") return !campo.checked;
+      // Telefone "preenchido" com meia dúzia de dígitos não serve para ligar de volta.
+      if (campo.type === "tel") return campo.value.replace(/\D/g, "").length < 10;
       return !limpo(campo.value);
     });
     if (faltando) {
       const frases = {
         casa: "Falta preencher o nome da casa.",
         nome: "Falta preencher o seu nome.",
+        whatsapp: "Falta o seu WhatsApp, com DDD.",
         ia: "Falta dizer qual IA você usa.",
         consentimento: "Para eu guardar suas respostas e arquivos, marque a caixa de autorização.",
       };

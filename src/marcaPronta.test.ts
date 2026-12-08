@@ -2,15 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   arquivosDoCorpo,
+  bloqueioDoCorpo,
   callDoCorpo,
   caminhosDosArquivos,
   dataPorExtenso,
   ErroDoBriefing,
+  etapaDoCorpo,
   hojeNaAgenda,
+  idDoCliente,
   nomeDaPasta,
   nomeNoBalde,
   respostasDoCorpo,
   slugDaCasa,
+  textoDaAnotacao,
   textoDoBriefing,
   validarBriefing,
 } from "./marcaPronta.js";
@@ -19,6 +23,7 @@ const HOJE = "2026-12-08";
 const completo = (extra: Record<string, unknown> = {}) => ({
   casa: "Bar do Zé",
   nome: "José Almeida",
+  whatsapp: "(65) 99999-0000",
   ia: "ChatGPT",
   consentimento: true,
   ...extra,
@@ -93,6 +98,7 @@ test("sem casa, nome, IA ou autorização o briefing não entra", () => {
   assert.equal(validarBriefing(completo(), HOJE).respostas.casa, "Bar do Zé");
   recusa(() => validarBriefing(completo({ casa: " " }), HOJE), 400, /nome da casa/);
   recusa(() => validarBriefing(completo({ nome: "" }), HOJE), 400, /seu nome/);
+  recusa(() => validarBriefing(completo({ whatsapp: "9999-0000" }), HOJE), 400, /WhatsApp, com DDD/);
   recusa(() => validarBriefing(completo({ ia: undefined }), HOJE), 400, /qual IA/);
   // Só `true` de verdade vale: "sim", 1 ou "true" não são a caixa marcada.
   recusa(() => validarBriefing(completo({ consentimento: "true" }), HOJE), 400, /autorização/);
@@ -137,4 +143,45 @@ test("o briefing.txt traz a call, as respostas respondidas e os arquivos previst
   const semNada = textoDoBriefing({ pasta, recebidoEm: "x", respostas: { casa: "A" }, call: null, caminhos: [] });
   assert.match(semNada, /Call: nenhum horário escolhido/);
   assert.match(semNada, /Nenhum arquivo enviado pelo formulário\./);
+});
+
+// ---------- Administração ----------
+
+test("a etapa do cliente só aceita as quatro que a tela conhece", () => {
+  assert.equal(etapaDoCorpo("call_feita"), "call_feita");
+  assert.equal(etapaDoCorpo(" entregue "), "entregue");
+  recusa(() => etapaDoCorpo("cancelado"), 400, /desconhecida/);
+  recusa(() => etapaDoCorpo(undefined), 400, /desconhecida/);
+});
+
+test("a anotação guarda as quebras de linha e recusa o vazio e o exagero", () => {
+  assert.equal(textoDaAnotacao("  Call feita.\r\n\r\n\r\n\r\nFaltou o logo em vetor.  "), "Call feita.\n\nFaltou o logo em vetor.");
+  recusa(() => textoDaAnotacao("   \n "), 400, /Escreva/);
+  recusa(() => textoDaAnotacao(42), 400, /Escreva/);
+  recusa(() => textoDaAnotacao("x".repeat(4001)), 400, /4\.000/);
+});
+
+test("o bloqueio da agenda pede um dia de verdade e diz se fecha ou abre", () => {
+  assert.deepEqual(bloqueioDoCorpo({ dia: "2026-12-25", fechado: true, motivo: "  Natal " }), {
+    dia: "2026-12-25",
+    horario: "",
+    fechado: true,
+    motivo: "Natal",
+  });
+  assert.deepEqual(bloqueioDoCorpo({ dia: "2026-12-24", horario: "T16", fechado: false }), {
+    dia: "2026-12-24",
+    horario: "T16",
+    fechado: false,
+    motivo: null,
+  });
+  recusa(() => bloqueioDoCorpo({ dia: "2026-02-30", fechado: true }), 400, /Dia inválido/);
+  recusa(() => bloqueioDoCorpo({ dia: "2026-12-24", horario: "T14", fechado: true }), 400, /Horário desconhecido/);
+  // "true" em texto não é a decisão de fechar.
+  recusa(() => bloqueioDoCorpo({ dia: "2026-12-24", fechado: "true" }), 400, /fechar ou abrir/);
+});
+
+test("id que não é uuid é cliente que não existe, não erro de banco", () => {
+  assert.equal(idDoCliente("1A2B3C4D-0000-4000-8000-000000000000"), "1a2b3c4d-0000-4000-8000-000000000000");
+  recusa(() => idDoCliente("agenda"), 404, /não encontrado/);
+  recusa(() => idDoCliente("1 or 1=1"), 404, /não encontrado/);
 });

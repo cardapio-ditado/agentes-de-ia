@@ -60,6 +60,10 @@
       "destination": "/marca-briefing.html"
     },
     {
+      "source": "/marca/admin",
+      "destination": "/marca-admin.html"
+    },
+    {
       "source": "/app",
       "destination": "/app.html"
     },

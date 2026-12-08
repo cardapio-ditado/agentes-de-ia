@@ -24,6 +24,8 @@ import { db, ehMigracaoPendente } from "./supabase.js";
 
 export const BALDE_MARCA_PRONTA = "marca-pronta";
 const TABELA = "marca_pronta_briefings";
+const ANOTACOES = "marca_pronta_anotacoes";
+const BLOQUEIOS = "marca_pronta_bloqueios";
 
 /** A agenda vive no relógio de Cuiabá, onde a call acontece. */
 export const FUSO_DA_AGENDA = "America/Cuiaba";
@@ -55,6 +57,7 @@ const EXTENSAO_POR_TIPO: Record<string, string> = {
 const CAMPOS_DE_TEXTO: Record<string, number> = {
   casa: 60,
   nome: 60,
+  whatsapp: 20,
   cidade: 50,
   instagram: 40,
   tipo: 60,
@@ -79,6 +82,7 @@ const ROTULOS: Array<[string, string]> = [
   ["tipo", "Tipo de casa"],
   ["cidade", "Cidade"],
   ["nome", "Responsável"],
+  ["whatsapp", "WhatsApp"],
   ["instagram", "Instagram"],
   ["ia", "IA"],
   ["conta", "Conta da IA"],
@@ -143,7 +147,8 @@ const limpo = (valor: unknown): string => (typeof valor === "string" ? valor.rep
 export function slugDaCasa(nome: string): string {
   const slug = nome
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    // \p{M}: os acentos que o NFD separou das letras.
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -248,6 +253,10 @@ export function validarBriefing(corpo: Record<string, unknown>, hoje: string): B
   const respostas = respostasDoCorpo(corpo);
   if (!respostas.casa) throw new ErroDoBriefing(400, "Falta o nome da casa.");
   if (!respostas.nome) throw new ErroDoBriefing(400, "Falta o seu nome.");
+  // O número é o único jeito de falar com a pessoa: o briefing não passa mais pelo WhatsApp.
+  if ((respostas.whatsapp ?? "").replace(/\D/g, "").length < 10) {
+    throw new ErroDoBriefing(400, "Falta o seu WhatsApp, com DDD.");
+  }
   if (!respostas.ia) throw new ErroDoBriefing(400, "Falta dizer qual IA você usa.");
   if (corpo.consentimento !== true) {
     throw new ErroDoBriefing(400, "Para guardar suas respostas e arquivos, marque a caixa de autorização.");
@@ -299,13 +308,65 @@ export function textoDoBriefing(dados: {
   return `${linhas.join("\n")}\n`;
 }
 
+// ---------- Administração: o que chega da página /marca/admin ----------
+
+export const ETAPAS = {
+  recebido: "Recebido",
+  confirmado: "Call confirmada",
+  call_feita: "Call feita",
+  entregue: "Entregue",
+} as const;
+export type Etapa = keyof typeof ETAPAS;
+
+export function etapaDoCorpo(valor: unknown): Etapa {
+  const etapa = limpo(valor);
+  if (!(etapa in ETAPAS)) throw new ErroDoBriefing(400, "Etapa desconhecida.");
+  return etapa as Etapa;
+}
+
+/** O texto de uma anotação: as quebras de linha ficam, o resto é aparado. */
+export function textoDaAnotacao(valor: unknown): string {
+  const texto = typeof valor === "string" ? valor.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : "";
+  if (!texto) throw new ErroDoBriefing(400, "Escreva a anotação antes de salvar.");
+  if (texto.length > 4000) throw new ErroDoBriefing(400, "A anotação passa de 4.000 caracteres. Divida em duas.");
+  return texto;
+}
+
+export interface PedidoDeBloqueio {
+  dia: string;
+  /** Vazio = o dia inteiro. */
+  horario: "" | HorarioDaCall;
+  fechado: boolean;
+  motivo: string | null;
+}
+
+/** Fechar ou abrir um horário (ou o dia inteiro) da agenda. */
+export function bloqueioDoCorpo(corpo: Record<string, unknown>): PedidoDeBloqueio {
+  const dia = limpo(corpo.dia);
+  const horario = limpo(corpo.horario);
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? Date.parse(`${dia}T00:00:00Z`) : Number.NaN;
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== dia) throw new ErroDoBriefing(400, "Dia inválido.");
+  if (horario && !(horario in HORARIOS_DA_CALL)) throw new ErroDoBriefing(400, "Horário desconhecido.");
+  if (typeof corpo.fechado !== "boolean") throw new ErroDoBriefing(400, "Diga se é para fechar ou abrir o horário.");
+  return { dia, horario: horario as "" | HorarioDaCall, fechado: corpo.fechado, motivo: limpo(corpo.motivo).slice(0, 120) || null };
+}
+
+const EH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** O id que veio no endereço. Qualquer coisa que não seja um uuid é "não existe". */
+export function idDoCliente(valor: string): string {
+  if (!EH_UUID.test(valor)) throw new ErroDoBriefing(404, "Cliente não encontrado.");
+  return valor.toLowerCase();
+}
+
 // ============================================================
 // Banco e balde
 // ============================================================
 
-// Tabela fora do database.types.ts — o `any` deliberado do resto do código.
+// Tabelas fora do database.types.ts — o `any` deliberado do resto do código.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const tabela = () => (db() as any).from(TABELA);
+const de = (nome: string) => (db() as any).from(nome);
+const tabela = () => de(TABELA);
 
 /** O BOM: três bytes no começo do arquivo que dizem "isto é UTF-8". */
 const MARCA_DE_UTF8 = String.fromCharCode(0xfeff);
@@ -313,17 +374,28 @@ const MARCA_DE_UTF8 = String.fromCharCode(0xfeff);
 const SEM_MIGRACAO =
   "O formulário ainda não está ligado ao banco. Mande suas respostas pelo WhatsApp enquanto isso.";
 
-/** Os horários já reservados de hoje em diante, no formato da página: "2026-12-10T10". */
+/**
+ * O que a página não pode oferecer, de hoje em diante: os horários já
+ * reservados ("2026-12-10T10") e o que a administração fechou à mão — um
+ * horário ("2026-12-24T16") ou o dia inteiro ("2026-12-25").
+ */
 export async function agendaOcupada(agora: Date = new Date()): Promise<string[]> {
-  const { data, error } = await tabela()
-    .select("call_dia, call_horario")
-    .not("call_dia", "is", null)
-    .gte("call_dia", hojeNaAgenda(agora));
-  if (error) {
-    if (ehMigracaoPendente(error.message)) throw new ErroDoBriefing(503, SEM_MIGRACAO);
-    throw new ErroDoBriefing(500, `Falha ao ler a agenda: ${error.message}`);
+  const hoje = hojeNaAgenda(agora);
+  const [reservas, bloqueios] = await Promise.all([
+    tabela().select("call_dia, call_horario").not("call_dia", "is", null).gte("call_dia", hoje),
+    de(BLOQUEIOS).select("dia, horario").gte("dia", hoje),
+  ]);
+  if (reservas.error) {
+    if (ehMigracaoPendente(reservas.error.message)) throw new ErroDoBriefing(503, SEM_MIGRACAO);
+    throw new ErroDoBriefing(500, `Falha ao ler a agenda: ${reservas.error.message}`);
   }
-  return ((data ?? []) as Array<{ call_dia: string; call_horario: string }>).map((l) => `${l.call_dia}${l.call_horario}`);
+  // Bloqueio é o que veio depois (migração da administração): se a tabela
+  // ainda não existe, a agenda vale só com as reservas.
+  const fechados = bloqueios.error ? [] : ((bloqueios.data ?? []) as Array<{ dia: string; horario: string }>);
+  return [
+    ...((reservas.data ?? []) as Array<{ call_dia: string; call_horario: string }>).map((l) => `${l.call_dia}${l.call_horario}`),
+    ...fechados.map((b) => `${b.dia}${b.horario}`),
+  ];
 }
 
 /**
@@ -399,4 +471,230 @@ export async function criarBriefing(
     call: call ? `${dataPorExtenso(call.dia)}, ${HORARIOS_DA_CALL[call.horario]} (horário de Cuiabá)` : null,
     envios,
   };
+}
+
+// ============================================================
+// Administração (/marca/admin) — só a equipe Brasa Food chega aqui
+// ============================================================
+
+interface LinhaDoBriefing {
+  id: string;
+  criado_em: string;
+  pasta: string;
+  casa: string;
+  responsavel: string;
+  respostas: Record<string, string>;
+  call_dia: string | null;
+  call_horario: HorarioDaCall | null;
+  etapa: Etapa;
+  arquivos_previstos: unknown[];
+}
+
+const COLUNAS = "id, criado_em, pasta, casa, responsavel, respostas, call_dia, call_horario, etapa, arquivos_previstos";
+
+const callDaLinha = (linha: Pick<LinhaDoBriefing, "call_dia" | "call_horario">) =>
+  linha.call_dia && linha.call_horario
+    ? {
+        dia: linha.call_dia,
+        horario: linha.call_horario,
+        texto: `${dataPorExtenso(linha.call_dia)}, ${HORARIOS_DA_CALL[linha.call_horario]}`,
+      }
+    : null;
+
+/** Falha de banco vira frase: sem migração é 503, o resto é 500. */
+function falharNoBanco(oQue: string, mensagem: string): never {
+  if (ehMigracaoPendente(mensagem)) {
+    throw new ErroDoBriefing(503, "A administração da Marca Pronta ainda não está ligada ao banco. Rode a migração.");
+  }
+  throw new ErroDoBriefing(500, `Falha ao ${oQue}: ${mensagem}`);
+}
+
+/**
+ * A tela inicial da administração: os clientes (mais novo primeiro) e a
+ * agenda de hoje em diante — as calls marcadas saem dos próprios clientes,
+ * os bloqueios vêm à parte.
+ */
+export async function painelDaMarcaPronta(agora: Date = new Date()) {
+  const hoje = hojeNaAgenda(agora);
+  const [clientes, anotacoes, bloqueios] = await Promise.all([
+    tabela().select(COLUNAS).order("criado_em", { ascending: false }).limit(500),
+    de(ANOTACOES).select("briefing_id"),
+    de(BLOQUEIOS).select("dia, horario, motivo").gte("dia", hoje).order("dia"),
+  ]);
+  if (clientes.error) falharNoBanco("listar os clientes", clientes.error.message);
+  if (anotacoes.error) falharNoBanco("contar as anotações", anotacoes.error.message);
+  if (bloqueios.error) falharNoBanco("ler os bloqueios", bloqueios.error.message);
+
+  const quantas = new Map<string, number>();
+  for (const { briefing_id } of (anotacoes.data ?? []) as Array<{ briefing_id: string }>) {
+    quantas.set(briefing_id, (quantas.get(briefing_id) ?? 0) + 1);
+  }
+
+  return {
+    hoje,
+    etapas: ETAPAS,
+    clientes: ((clientes.data ?? []) as LinhaDoBriefing[]).map((linha) => ({
+      id: linha.id,
+      criado_em: linha.criado_em,
+      pasta: linha.pasta,
+      casa: linha.casa,
+      responsavel: linha.responsavel,
+      cidade: linha.respostas?.cidade ?? null,
+      etapa: linha.etapa,
+      call: callDaLinha(linha),
+      arquivos_previstos: Array.isArray(linha.arquivos_previstos) ? linha.arquivos_previstos.length : 0,
+      anotacoes: quantas.get(linha.id) ?? 0,
+    })),
+    bloqueios: (bloqueios.data ?? []) as Array<{ dia: string; horario: string; motivo: string | null }>,
+  };
+}
+
+async function linhaDoCliente(id: string): Promise<LinhaDoBriefing> {
+  const { data, error } = await tabela().select(COLUNAS).eq("id", idDoCliente(id)).maybeSingle();
+  if (error) falharNoBanco("abrir o cliente", error.message);
+  if (!data) throw new ErroDoBriefing(404, "Cliente não encontrado.");
+  return data as LinhaDoBriefing;
+}
+
+/**
+ * O que está DE VERDADE na pasta do cliente — não o que ele disse que ia
+ * mandar. Cada arquivo sai com um endereço assinado de uma hora: o balde é
+ * privado, e é por esse endereço que a página mostra a foto e baixa o PDF.
+ */
+async function arquivosDaPasta(pasta: string) {
+  const balde = db().storage.from(BALDE_MARCA_PRONTA);
+  const gavetas = ["", ...Object.keys(GAVETAS)];
+  const listas = await Promise.all(
+    gavetas.map(async (gaveta) => {
+      const prefixo = gaveta ? `${pasta}/${gaveta}` : pasta;
+      const { data, error } = await balde.list(prefixo, { limit: 200, sortBy: { column: "name", order: "asc" } });
+      if (error) {
+        console.error(`[marca-pronta] não deu para listar ${prefixo}: ${error.message}`);
+        return [];
+      }
+      // Pasta dentro de pasta chega sem id; arquivo chega com.
+      return (data ?? [])
+        .filter((item) => item.id)
+        .map((item) => ({
+          gaveta: gaveta || "raiz",
+          nome: item.name,
+          caminho: `${prefixo}/${item.name}`,
+          tamanho: Number((item.metadata as { size?: number } | null)?.size ?? 0),
+          tipo: String((item.metadata as { mimetype?: string } | null)?.mimetype ?? ""),
+        }));
+    }),
+  );
+  const arquivos = listas.flat();
+  if (arquivos.length === 0) return [];
+
+  const { data: assinados, error } = await balde.createSignedUrls(
+    arquivos.map((a) => a.caminho),
+    3600,
+  );
+  if (error) console.error(`[marca-pronta] não deu para assinar os arquivos de ${pasta}: ${error.message}`);
+  return arquivos.map((arquivo, i) => ({ ...arquivo, url: assinados?.[i]?.signedUrl ?? null }));
+}
+
+/** Um cliente por inteiro: respostas, call, etapa, anotações e os arquivos da pasta. */
+export async function abrirClienteDaMarca(id: string) {
+  const linha = await linhaDoCliente(id);
+  const [anotacoes, arquivos] = await Promise.all([
+    de(ANOTACOES).select("id, criado_em, texto, autor").eq("briefing_id", linha.id).order("criado_em", { ascending: false }),
+    arquivosDaPasta(linha.pasta),
+  ]);
+  if (anotacoes.error) falharNoBanco("ler as anotações", anotacoes.error.message);
+
+  return {
+    id: linha.id,
+    criado_em: linha.criado_em,
+    pasta: linha.pasta,
+    casa: linha.casa,
+    responsavel: linha.responsavel,
+    etapa: linha.etapa,
+    call: callDaLinha(linha),
+    // Na ordem e com os rótulos do briefing.txt: a tela não precisa saber os nomes dos campos.
+    respostas: ROTULOS.filter(([campo]) => linha.respostas?.[campo]).map(([campo, rotulo]) => ({
+      rotulo,
+      valor: linha.respostas[campo]!,
+    })),
+    anotacoes: (anotacoes.data ?? []) as Array<{ id: string; criado_em: string; texto: string; autor: string | null }>,
+    arquivos,
+  };
+}
+
+/**
+ * Muda a etapa e/ou a call do cliente. `call: null` libera o horário;
+ * `call: { dia, horario }` remarca — e esbarra no mesmo índice único da
+ * página pública se outra casa já estiver lá.
+ */
+export async function atualizarClienteDaMarca(id: string, corpo: Record<string, unknown>, agora: Date = new Date()) {
+  const linha = await linhaDoCliente(id);
+  const mudancas: Record<string, unknown> = {};
+
+  if (corpo.etapa !== undefined) mudancas.etapa = etapaDoCorpo(corpo.etapa);
+  if (corpo.call === null) {
+    mudancas.call_dia = null;
+    mudancas.call_horario = null;
+  } else if (corpo.call !== undefined) {
+    const call = callDoCorpo((corpo.call ?? {}) as Record<string, unknown>, hojeNaAgenda(agora));
+    if (!call) throw new ErroDoBriefing(400, "A call precisa de dia e horário.");
+    mudancas.call_dia = call.dia;
+    mudancas.call_horario = call.horario;
+  }
+  if (Object.keys(mudancas).length === 0) throw new ErroDoBriefing(400, "Nada para mudar.");
+
+  const { error } = await tabela().update(mudancas).eq("id", linha.id);
+  if (error) {
+    if (error.code === "23505") throw new ErroDoBriefing(409, "Esse horário já está com outra casa.");
+    falharNoBanco("atualizar o cliente", error.message);
+  }
+  return { salvo: true };
+}
+
+export async function anotarNoCliente(id: string, texto: unknown, autor: string | null) {
+  const linha = await linhaDoCliente(id);
+  const { data, error } = await de(ANOTACOES)
+    .insert({ briefing_id: linha.id, texto: textoDaAnotacao(texto), autor: autor?.slice(0, 80) ?? null })
+    .select("id, criado_em, texto, autor")
+    .single();
+  if (error) falharNoBanco("guardar a anotação", error.message);
+  return data as { id: string; criado_em: string; texto: string; autor: string | null };
+}
+
+export async function apagarAnotacao(id: string, anotacaoId: string) {
+  // Os dois ids na mesma condição: uma anotação só sai pelo cliente dela.
+  const { error } = await de(ANOTACOES).delete().eq("id", idDoCliente(anotacaoId)).eq("briefing_id", idDoCliente(id));
+  if (error) falharNoBanco("apagar a anotação", error.message);
+  return { apagada: true };
+}
+
+/**
+ * Apaga o cliente de vez: os arquivos da pasta, as anotações e o briefing.
+ * É o "pode apagar tudo" que a página de privacidade promete.
+ *
+ * Os arquivos saem PRIMEIRO. Se o balde falhar, a linha fica — melhor um
+ * cliente ainda na lista do que arquivo de gente perdido num balde sem dono.
+ */
+export async function apagarClienteDaMarca(id: string) {
+  const linha = await linhaDoCliente(id);
+  const arquivos = await arquivosDaPasta(linha.pasta);
+  if (arquivos.length > 0) {
+    const { error } = await db()
+      .storage.from(BALDE_MARCA_PRONTA)
+      .remove(arquivos.map((a) => a.caminho));
+    if (error) throw new ErroDoBriefing(500, `Não deu para apagar os arquivos: ${error.message}`);
+  }
+  const { error } = await tabela().delete().eq("id", linha.id);
+  if (error) falharNoBanco("apagar o cliente", error.message);
+  return { apagado: true, arquivos: arquivos.length };
+}
+
+/** Fecha ou abre um horário (ou o dia inteiro) da agenda. */
+export async function mudarBloqueio(corpo: Record<string, unknown>) {
+  const pedido = bloqueioDoCorpo(corpo);
+  const { error } = pedido.fechado
+    ? await de(BLOQUEIOS).upsert({ dia: pedido.dia, horario: pedido.horario, motivo: pedido.motivo }, { onConflict: "dia,horario" })
+    : await de(BLOQUEIOS).delete().eq("dia", pedido.dia).eq("horario", pedido.horario);
+  if (error) falharNoBanco("mudar a agenda", error.message);
+  return { dia: pedido.dia, horario: pedido.horario, fechado: pedido.fechado };
 }

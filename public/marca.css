@@ -1258,6 +1258,294 @@ ol {
   display: none !important;
 }
 
+/* ============================================================
+   Administração (/marca/admin)
+   Ferramenta de trabalho: mesma paleta, menos respiro, mais informação
+   por tela. Feita para o celular primeiro.
+   ============================================================ */
+.mp-adm {
+  max-width: 880px;
+  padding-block: clamp(28px, 5vw, 56px) clamp(64px, 9vw, 112px);
+}
+.mp-adm .mp-lide {
+  margin-top: 14px;
+}
+.mp-adm-secao {
+  margin-top: clamp(48px, 7vw, 80px);
+}
+.mp-adm-erro {
+  position: sticky;
+  bottom: 16px;
+  margin-top: 24px;
+  box-shadow: 0 10px 30px -10px rgba(42, 50, 27, 0.4);
+}
+.mp-adm-login {
+  max-width: 420px;
+}
+.mp-adm-login .mp-form-enviar {
+  margin-top: 24px;
+}
+.mp-campo input[type="email"],
+.mp-campo input[type="password"],
+.mp-campo input[type="tel"],
+.mp-adm textarea,
+.mp-adm-call input,
+.mp-adm-call select {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(63, 74, 40, 0.42);
+  border-radius: 12px;
+  background: #fffaf3;
+  color: var(--tinta);
+  font: 400 17px/1.4 var(--f-texto);
+}
+.mp-campo input[type="tel"]::placeholder {
+  color: #7b8068;
+  opacity: 1;
+}
+
+/* ---------- Agenda: uma linha por dia, dois horários ---------- */
+.mp-adm-agenda {
+  margin-top: 24px;
+  border-top: 1.5px solid var(--verde);
+}
+.mp-adm-dia {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px 10px;
+  align-items: stretch;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.mp-adm-dia-nome {
+  display: grid;
+  align-content: center;
+  line-height: 1.2;
+}
+.mp-adm-dia-nome small,
+.mp-adm-vaga small {
+  font-size: 13px;
+  color: var(--tinta-suave);
+}
+.mp-adm-dia-nome b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mp-adm-vaga {
+  display: grid;
+  gap: 1px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1.5px solid rgba(63, 74, 40, 0.42);
+  border-radius: 12px;
+  background: #fffaf3;
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  line-height: 1.2;
+  cursor: pointer;
+  overflow: hidden;
+}
+.mp-adm-vaga b {
+  font-weight: 600;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Fechado: riscado na diagonal, para não se confundir com "livre" nem com "call". */
+.mp-adm-vaga-fechada {
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(63, 74, 40, 0.1) 7px 8px);
+  color: var(--tinta-suave);
+}
+.mp-adm-vaga:disabled {
+  cursor: default;
+}
+.mp-adm-vaga-call {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: var(--creme);
+}
+.mp-adm-vaga-call small {
+  color: rgba(247, 236, 224, 0.8);
+}
+.mp-adm-dia-fechar {
+  align-self: center;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+/* ---------- Lista de clientes ---------- */
+.mp-adm-clientes {
+  margin-top: 24px;
+  border-top: 1.5px solid var(--verde);
+}
+.mp-adm-cliente {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--linha);
+  color: inherit;
+  text-decoration: none;
+}
+.mp-adm-cliente > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.mp-adm-cliente-casa {
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  color: var(--verde);
+  overflow-wrap: anywhere;
+}
+.mp-adm-cliente small {
+  color: var(--tinta-suave);
+  font-size: 14px;
+}
+.mp-adm-etapa {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--verde);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--verde);
+}
+.mp-adm-etapa-entregue {
+  background: var(--verde);
+  color: var(--creme);
+}
+.mp-adm-etapa-recebido {
+  border-color: var(--terracota);
+  color: #a3401a;
+}
+
+/* ---------- Um cliente ---------- */
+.mp-adm-titulo {
+  margin-top: 18px;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+.mp-adm-titulo ~ p > .mp-botao {
+  margin-top: 14px;
+}
+.mp-adm-sub {
+  margin: clamp(36px, 5vw, 52px) 0 14px;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--verde);
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(23px, 2.6vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--verde);
+}
+.mp-adm-call-atual {
+  font-weight: 600;
+}
+.mp-adm-call-mudar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.mp-adm-call-mudar input,
+.mp-adm-call-mudar select {
+  width: auto;
+  flex: 1 1 150px;
+  min-height: 48px;
+  padding-block: 10px;
+}
+.mp-adm-anotacoes .mp-botao {
+  margin-top: 12px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.mp-adm-notas {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+}
+.mp-adm-notas li {
+  padding: 14px 0;
+  border-top: 1px solid var(--linha);
+}
+.mp-adm-notas small {
+  color: var(--tinta-suave);
+  font-size: 13.5px;
+}
+.mp-adm-notas p {
+  margin: 4px 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mp-adm-notas button {
+  font-size: 14px;
+}
+.mp-adm-gaveta h3 {
+  margin: 22px 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.mp-adm-arquivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.mp-adm-arquivo {
+  min-width: 0;
+}
+.mp-adm-arquivo img,
+.mp-adm-arquivo-papel {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--linha);
+  background: #fffaf3;
+}
+.mp-adm-arquivo-papel {
+  display: grid;
+  place-items: center;
+  color: var(--verde);
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: none;
+}
+.mp-adm-arquivo figcaption {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.mp-adm-arquivo figcaption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-adm-arquivo figcaption small {
+  color: var(--tinta-suave);
+}
+.mp-adm-perigo {
+  margin-top: clamp(48px, 7vw, 72px);
+  padding-top: 18px;
+  border-top: 1px solid var(--linha);
+}
+.mp-adm-perigo button {
+  color: #8a2613;
+  text-decoration-color: #8a2613;
+}
+
 /* ---------- Telas médias e pequenas ---------- */
 @media (max-width: 900px) {
   .mp-leva,
@@ -1336,6 +1624,14 @@ ol {
   }
   .mp-enviado-acoes .mp-botao {
     width: 100%;
+  }
+  /* Agenda no celular: o "fechar o dia" desce para a linha de baixo. */
+  .mp-adm-dia {
+    grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .mp-adm-dia-fechar {
+    grid-column: 2 / -1;
+    justify-self: start;
   }
   .mp-heroi-acoes .mp-botao {
     width: 100%;
