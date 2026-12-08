@@ -488,6 +488,10 @@ if (form && painel) {
       [...new FormData(form).entries()].filter(([nome, valor]) => typeof valor === "string" && nome !== "consentimento"),
     );
     corpo.consentimento = true;
+    // Quem chegou pela página de pagamento traz o pedido no endereço (?p=<token>):
+    // vai junto, para o servidor ligar este briefing ao pagamento.
+    const pedido = new URLSearchParams(location.search).get("p");
+    if (pedido && /^[0-9a-f]{40}$/.test(pedido)) corpo.pedido = pedido;
     corpo.arquivos = fila.map(({ gaveta, nome, tipo, tamanho }) => ({ gaveta, nome, tipo, tamanho }));
 
     ocupar("Guardando suas respostas…");

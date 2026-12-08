@@ -135,6 +135,11 @@ export const LIMITES_DURAVEIS = {
   // Briefing da Marca Pronta: um cliente manda uma vez, talvez refaça duas.
   // Cada envio abre uma pasta no balde e assina dezenas de endereços.
   briefingDaMarca: new LimiteDuravel("marca-pronta:briefing", 8, 60 * 60_000),
+  // Pagamento da Marca Pronta: cada pedido abre uma cobrança no Asaas. A
+  // consulta do estado é a página perguntando a cada poucos segundos
+  // enquanto a pessoa paga.
+  pedidoDaMarca: new LimiteDuravel("marca-pronta:pedido", 10, 60 * 60_000),
+  estadoDoPedidoDaMarca: new LimiteDuravel("marca-pronta:estado", 300, 10 * 60_000),
   // Foto do checklist: por execução (o token) e por IP. Um checklist grande
   // tem dezenas de fotos e a equipe toda divide o IP da casa.
   fotoPorExecucao: new LimiteDuravel("checklist-foto:execucao", 80, 10 * 60_000),

@@ -77,6 +77,7 @@ const diaCurto = (ms) => ({
 const tamanhoLegivel = (bytes) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const dinheiro = (valor) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(valor) || 0);
 
 /**
  * Toda chamada passa por aqui: sessão vencida volta para o login em vez de
@@ -164,6 +165,8 @@ function desenharAgenda(painel) {
 // Lista de clientes
 // ============================================================
 function desenharClientes(painel) {
+  // Briefings que vieram de um pedido pago pelo site.
+  const pagos = new Set((painel.pedidos ?? []).filter((p) => p.status === "pago" && p.briefing_id).map((p) => p.briefing_id));
   if (painel.clientes.length === 0) {
     caixaClientes.replaceChildren(
       el("p", { classe: "mp-lide", texto: "Nenhum briefing ainda. Quando um cliente enviar o formulário, ele aparece aqui." }),
@@ -182,12 +185,69 @@ function desenharClientes(painel) {
               `Recebido em ${dataHora(cliente.criado_em)}`,
               plural(cliente.arquivos_previstos, "arquivo", "arquivos"),
               plural(cliente.anotacoes, "anotação", "anotações"),
-            ].join(" · "),
+              pagos.has(cliente.id) ? "Pago pelo site" : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
           }),
         ]),
         el("span", { classe: `mp-adm-etapa mp-adm-etapa-${cliente.etapa}`, texto: etapas[cliente.etapa] ?? cliente.etapa }),
       ]),
     ),
+  );
+}
+
+// ============================================================
+// Pagamentos que ainda não viraram briefing
+// ============================================================
+const ROTULO_DO_PAGAMENTO = { pago: "Pago", pendente: "Não pagou", estornado: "Devolvido" };
+
+function desenharPagamentos(painel) {
+  const bloco = document.getElementById("adm-pagamentos-bloco");
+  const soltos = (painel.pedidos ?? []).filter((p) => !p.briefing_id);
+  bloco.hidden = soltos.length === 0;
+  document.getElementById("adm-pagamentos").replaceChildren(
+    ...soltos.map((pedido) => {
+      const numero = String(pedido.whatsapp ?? "").replace(/\D/g, "");
+      const acoes = [];
+      if (numero.length >= 10) {
+        acoes.push(
+          el("a", {
+            classe: "mp-elo",
+            href: `https://wa.me/${numero.startsWith("55") ? numero : `55${numero}`}`,
+            target: "_blank",
+            rel: "noopener",
+            texto: "Chamar no WhatsApp",
+          }),
+        );
+      }
+      if (pedido.link_do_briefing) {
+        const copiar = el("button", { type: "button", classe: "mp-elo mp-botao-texto", texto: "Copiar o link do formulário" });
+        copiar.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(new URL(pedido.link_do_briefing, location.origin).href);
+            copiar.textContent = "Link copiado";
+          } catch {
+            copiar.textContent = new URL(pedido.link_do_briefing, location.origin).href;
+          }
+        });
+        acoes.push(copiar);
+      }
+      return el("div", { classe: "mp-adm-cliente mp-adm-pagamento" }, [
+        el("div", {}, [
+          el("b", { classe: "mp-adm-cliente-casa", texto: pedido.nome }),
+          el("span", { texto: `${dinheiro(pedido.valor)} no ${pedido.forma === "pix" ? "Pix" : "cartão"}` }),
+          el("small", {
+            texto: pedido.pago_em ? `Pago em ${dataHora(pedido.pago_em)}` : `Cobrança gerada em ${dataHora(pedido.criado_em)}`,
+          }),
+          el("span", { classe: "mp-adm-pagamento-acoes" }, acoes),
+        ]),
+        el("span", {
+          classe: `mp-adm-etapa mp-adm-etapa-${pedido.status === "pago" ? "entregue" : "recebido"}`,
+          texto: ROTULO_DO_PAGAMENTO[pedido.status] ?? pedido.status,
+        }),
+      ]);
+    }),
   );
 }
 
@@ -197,6 +257,7 @@ async function abrirPainel() {
   etapas = painel.etapas ?? {};
   desenharAgenda(painel);
   desenharClientes(painel);
+  desenharPagamentos(painel);
   mostrar(telaPainel);
 }
 

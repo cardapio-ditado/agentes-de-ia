@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pagamento — Marca Pronta | Brasa Food</title>
+    <meta name="description" content="Pagamento da call Marca Pronta, por Pix ou cartão." />
+    <!-- Página de pagamento, enviada por link: fora da busca e do sitemap. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f7ece0" />
+    <link rel="preload" href="/fonts/fraunces-titulo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/marca.css" />
+    <link rel="icon" type="image/png" href="/img/favicon-brasa-food.png" />
+    <link rel="apple-touch-icon" href="/img/favicon-brasa-food.png" />
+  </head>
+  <body>
+    <!--
+      Pagamento da call Marca Pronta (/marca/pagar). O mesmo método do Vale
+      Ditado: a página cria um pedido em /v1/marca-pronta/pedido, o servidor
+      abre a cobrança no Asaas e devolve o Pix (copia-e-cola e QR) ou o link
+      do cartão. Quando o Asaas avisa que o dinheiro entrou, a tela muda
+      sozinha e libera o formulário da call.
+
+      O pedido aberto fica no endereço, depois do "#": dá para fechar a aba,
+      pagar no aplicativo do banco e voltar.
+
+      O CPF/CNPJ vai para o Asaas (que exige o documento para cobrar) e não é
+      guardado no site. O preço vem do servidor, nunca desta página.
+    -->
+    <header class="mp-topo">
+      <div class="mp-caixa mp-topo-dentro">
+        <a class="mp-nome" href="/marca">
+          <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="19" height="26" />
+          Marca Pronta
+        </a>
+        <a class="mp-elo mp-topo-elo" href="https://wa.me/5565981382139" target="_blank" rel="noopener">Tirar dúvida</a>
+      </div>
+    </header>
+
+    <main class="mp-caixa mp-form-pagina">
+      <p class="mp-lide" id="pg-carregando">Carregando…</p>
+
+      <noscript>
+        <p class="mp-form-aviso">
+          O pagamento pelo site precisa de JavaScript.
+          <a href="https://wa.me/5565981382139">Me chama no WhatsApp</a> que eu te mando o Pix por lá.
+        </p>
+      </noscript>
+
+      <!-- 1. Dados e forma de pagamento -->
+      <section id="pg-dados" hidden>
+        <h1 class="mp-h2 mp-form-titulo">Garanta a sua call.</h1>
+        <p class="mp-lide">
+          <strong id="pg-valor-texto">R$ 497</strong>, uma vez só. Assim que o pagamento cair, você já escolhe o dia da
+          call e manda o material.
+        </p>
+
+        <form class="mp-form" id="pg-form" novalidate>
+          <fieldset class="mp-grupo">
+            <legend>Seus dados</legend>
+            <label class="mp-campo">
+              <span>Nome completo</span>
+              <input type="text" name="nome" required maxlength="80" autocomplete="name" />
+            </label>
+            <label class="mp-campo">
+              <span>CPF ou CNPJ</span>
+              <input type="text" name="documento" required maxlength="20" inputmode="text" autocomplete="off" />
+              <small>O Asaas exige o documento para emitir a cobrança. Ele não fica guardado no site.</small>
+            </label>
+            <label class="mp-campo">
+              <span>WhatsApp, com DDD</span>
+              <input type="tel" name="whatsapp" required maxlength="20" autocomplete="tel" inputmode="tel" placeholder="(65) 9 9999-9999" />
+            </label>
+            <label class="mp-campo">
+              <span>E-mail (se quiser)</span>
+              <input type="email" name="email" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" />
+            </label>
+          </fieldset>
+
+          <fieldset class="mp-grupo">
+            <legend>Como você quer pagar</legend>
+            <div class="mp-campo" role="radiogroup" aria-label="Forma de pagamento">
+              <div class="mp-opcoes">
+                <label class="mp-opcao"><input type="radio" name="forma" value="pix" checked /><span>Pix</span></label>
+                <label class="mp-opcao"><input type="radio" name="forma" value="cartao" /><span>Cartão de crédito</span></label>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Armadilha de robô: gente não vê nem preenche este campo. -->
+          <input type="text" name="site" tabindex="-1" autocomplete="off" class="mp-armadilha" aria-hidden="true" />
+
+          <p class="mp-form-erro" id="pg-erro" role="alert" hidden></p>
+          <button type="submit" class="mp-botao mp-form-enviar" id="pg-enviar">Ir para o pagamento</button>
+          <p class="mp-form-nota">
+            Pagamento processado pelo Asaas. <a href="/privacidade#marca-pronta" target="_blank" rel="noopener">Como cuidamos dos seus dados</a>
+          </p>
+        </form>
+      </section>
+
+      <!-- 2a. Pix -->
+      <section id="pg-pix" hidden>
+        <h1 class="mp-h2 mp-form-titulo">Pague com Pix.</h1>
+        <p class="mp-lide">
+          <strong class="pg-valor">R$ 497</strong>. Aponte a câmera do aplicativo do banco para o código, ou copie e cole.
+        </p>
+        <div class="mp-pix">
+          <img id="pg-qrcode" alt="Código QR do Pix" width="220" height="220" hidden />
+          <label class="mp-campo">
+            <span>Pix copia e cola</span>
+            <textarea id="pg-copia-cola" rows="4" readonly></textarea>
+          </label>
+          <button type="button" class="mp-botao mp-form-enviar" id="pg-copiar">Copiar o código</button>
+        </div>
+      </section>
+
+      <!-- 2b. Cartão -->
+      <section id="pg-cartao" hidden>
+        <h1 class="mp-h2 mp-form-titulo">Pague com cartão.</h1>
+        <p class="mp-lide">
+          <strong class="pg-valor">R$ 497</strong>. O pagamento abre na página segura do Asaas. Depois de pagar, volte para
+          cá: esta tela se atualiza sozinha.
+        </p>
+        <p class="mp-pix">
+          <a class="mp-botao mp-form-enviar" id="pg-link-cartao" href="#" target="_blank" rel="noopener">Abrir o pagamento</a>
+        </p>
+      </section>
+
+      <!-- O que aparece embaixo do Pix e do cartão enquanto o pagamento não cai. -->
+      <div id="pg-espera" hidden>
+        <p class="mp-form-andamento" id="pg-status" role="status" aria-live="polite">Aguardando o pagamento…</p>
+        <div class="mp-enviado-acoes">
+          <button type="button" class="mp-botao mp-botao-contorno" id="pg-ja-paguei">Já paguei</button>
+          <button type="button" class="mp-elo mp-botao-texto" id="pg-trocar">Trocar a forma de pagamento</button>
+        </div>
+      </div>
+
+      <!-- 3. Pago -->
+      <section id="pg-pago" hidden tabindex="-1">
+        <h1 class="mp-h2 mp-form-titulo">Pagamento confirmado.</h1>
+        <p class="mp-lide" id="pg-pago-texto">
+          Agora falta só o formulário: você escolhe o dia da call e manda o logo, as fotos e o cardápio.
+        </p>
+        <div class="mp-enviado-acoes">
+          <a class="mp-botao" id="pg-ir-briefing" href="/marca/briefing">Preencher o formulário da call</a>
+        </div>
+      </section>
+
+      <!-- Pagamento pelo site desligado (sem a chave do Asaas) ou pedido que não vale mais. -->
+      <section id="pg-fora" hidden>
+        <h1 class="mp-h2 mp-form-titulo" id="pg-fora-titulo">O pagamento é pelo WhatsApp.</h1>
+        <p class="mp-lide" id="pg-fora-texto">Me chama que eu te mando o Pix e já reservo a sua call.</p>
+        <div class="mp-enviado-acoes">
+          <a
+            class="mp-botao"
+            href="https://wa.me/5565981382139?text=Ol%C3%A1%2C%20Kadu!%20Quero%20pagar%20a%20call%20Marca%20Pronta."
+            target="_blank"
+            rel="noopener"
+            >Chamar no WhatsApp</a
+          >
+          <button type="button" class="mp-elo mp-botao-texto" id="pg-de-novo" hidden>Gerar outra cobrança</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mp-rodape">
+      <div class="mp-caixa mp-rodape-dentro">
+        <div>
+          <a class="mp-rodape-marca" href="/">
+            <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="16" height="22" />
+            Brasa Food
+          </a>
+          <p class="mp-rodape-id">
+            Kadu Meoli, Cuiabá / MT<br />
+            <a href="mailto:kadumeoli@gmail.com">kadumeoli@gmail.com</a><br />
+            <a href="https://wa.me/5565981382139">(65) 98138-2139</a>
+          </p>
+        </div>
+        <nav class="mp-rodape-elos" aria-label="Rodapé">
+          <a href="/marca">Marca Pronta</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/termos">Termos</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="/js/marca-pagar.js"></script>
+  </body>
+</html>

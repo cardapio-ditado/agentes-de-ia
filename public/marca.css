@@ -852,7 +852,11 @@ ol {
 .mp-form-titulo {
   max-width: 14ch;
 }
-.mp-form-pagina > .mp-lide {
+#pg-espera {
+  margin-top: 28px;
+}
+.mp-form-pagina > .mp-lide,
+.mp-form-pagina > section > .mp-lide {
   margin-top: 18px;
 }
 .mp-form {
@@ -1254,6 +1258,61 @@ ol {
   font-weight: 600;
   color: inherit;
 }
+
+/* ---------- Pagamento (/marca/pagar) ---------- */
+.mp-pix {
+  margin-top: clamp(28px, 4vw, 40px);
+  max-width: 560px;
+}
+.mp-pix img {
+  display: block;
+  width: 220px;
+  height: 220px;
+  margin-bottom: 24px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1.5px solid var(--verde);
+}
+.mp-pix textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.45;
+  word-break: break-all;
+  resize: none;
+}
+.mp-pix .mp-form-enviar {
+  margin-top: 14px;
+}
+a.mp-form-enviar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Seção de preço, com o pagamento pelo site ligado. */
+.mp-preco-whats {
+  display: block;
+  width: fit-content;
+  margin-top: 18px;
+  font-weight: 600;
+  color: var(--creme);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mp-preco-whats:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Administração: pedidos que ainda não viraram briefing. */
+.mp-adm-pagamento-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 6px;
+}
+
 [hidden] {
   display: none !important;
 }

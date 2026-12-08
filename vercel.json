@@ -64,6 +64,10 @@
       "destination": "/marca-admin.html"
     },
     {
+      "source": "/marca/pagar",
+      "destination": "/marca-pagar.html"
+    },
+    {
       "source": "/app",
       "destination": "/app.html"
     },

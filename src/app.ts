@@ -377,6 +377,15 @@ import {
   painelDaMarcaPronta,
 } from "./marcaPronta.js";
 import {
+  criarPedido as criarPedidoDaMarca,
+  estadoDoPedido as estadoDoPedidoDaMarca,
+  ligarBriefingAoPedido,
+  pagamentoAtivo,
+  pedidosDaAdministracao,
+  receberAviso as receberAvisoDoAsaas,
+  valorDaCall,
+} from "./marcaProntaPagamento.js";
+import {
   PedidoInvalido,
   chaveDoLinkConfere,
   gerarChaveDoLink,
@@ -5659,7 +5668,8 @@ async function roteasApi(
 
     // GET /v1/admin/marca-pronta — clientes e agenda
     if (metodo === "GET" && p.length === 2) {
-      return ok(res, await comErroDoBriefing(() => painelDaMarcaPronta()));
+      const [painel, pedidos] = await comErroDoBriefing(() => Promise.all([painelDaMarcaPronta(), pedidosDaAdministracao()]));
+      return ok(res, { ...painel, pedidos });
     }
     // PUT /v1/admin/marca-pronta/agenda — fecha ou abre um horário (ou o dia)
     if (metodo === "PUT" && p[2] === "agenda" && p.length === 3) {
@@ -6481,8 +6491,43 @@ async function roteasApi(
       ]);
       const corpo = (await lerJson(req, 60_000)) as Record<string, unknown>;
       if (String(corpo.site ?? "")) return ok(res, { ok: true }); // armadilha de robô
-      return ok(res, await comErroDoBriefing(() => criarBriefing(corpo)), 201);
+      const criado = await comErroDoBriefing(() => criarBriefing(corpo));
+      // Quem veio da página de pagamento traz o token do pedido: liga os dois.
+      await ligarBriefingAoPedido(corpo.pedido, criado.id);
+      return ok(res, criado, 201);
     }
+
+    // GET /v1/marca-pronta/pagamento — a página pergunta se dá para pagar pelo site, e quanto
+    if (metodo === "GET" && p[1] === "pagamento") {
+      return ok(res, { ativo: pagamentoAtivo(), valor: valorDaCall() });
+    }
+    // POST /v1/marca-pronta/pedido — cria o pedido e a cobrança no Asaas (Pix ou cartão)
+    if (metodo === "POST" && p[1] === "pedido") {
+      await exigirRitmo("Muitas tentativas de pagamento seguidas. Espere alguns minutos e tente de novo.", [
+        LIMITES_DURAVEIS.pedidoDaMarca,
+        ipDe(req),
+      ]);
+      const corpo = (await lerJson(req, 5_000)) as Record<string, unknown>;
+      if (String(corpo.site ?? "")) return ok(res, { ok: true }); // armadilha de robô
+      return ok(res, await comErroDoBriefing(() => criarPedidoDaMarca(corpo)), 201);
+    }
+    // POST /v1/marca-pronta/asaas — o aviso (webhook) do Asaas. Quem autentica é o
+    // token do cabeçalho, conferido lá dentro; o status da resposta diz ao Asaas
+    // se precisa tentar de novo.
+    if (metodo === "POST" && p[1] === "asaas") {
+      const corpo = (await lerBinario(req, 200_000)).toString("utf8");
+      const cabecalho = req.headers["asaas-access-token"];
+      const aviso = await receberAvisoDoAsaas(String(Array.isArray(cabecalho) ? cabecalho[0] : (cabecalho ?? "")), corpo);
+      return responder(res, aviso.status, { ok: aviso.status === 200, resultado: aviso.resultado });
+    }
+  }
+
+  // GET /v1/marca-pronta/pedido/:token — o estado do pedido. ?conferir=1 pergunta
+  // ao Asaas ("Já paguei"); sem isso responde só do banco.
+  if (metodo === "GET" && p[0] === "marca-pronta" && p[1] === "pedido" && p.length === 3) {
+    await exigirRitmo("Muitas consultas seguidas. Espere um instante.", [LIMITES_DURAVEIS.estadoDoPedidoDaMarca, ipDe(req)]);
+    const conferir = url.searchParams.get("conferir") === "1";
+    return ok(res, await comErroDoBriefing(() => estadoDoPedidoDaMarca(p[2]!, conferir)));
   }
 
   // ---- Trabalhe conosco: /v1/vaga/:casa ----
@@ -7296,6 +7341,7 @@ const PAGINAS_LIMPAS: Record<string, string> = {
   "/marca": "marca.html",
   "/marca/briefing": "marca-briefing.html",
   "/marca/admin": "marca-admin.html",
+  "/marca/pagar": "marca-pagar.html",
 };
 
 async function servirEstatico(res: ServerResponse, caminho: string): Promise<void> {

@@ -90,3 +90,24 @@ if (comparador) {
     ).then(() => setTimeout(() => rodar(0), 600));
   }
 }
+
+// ---------- Pagar pelo site ----------
+// Com o pagamento ligado no servidor (chave do Asaas configurada), a seção de
+// preço ganha o botão de pagar e o WhatsApp vira a segunda opção. Sem resposta
+// ou com o pagamento desligado, a página fica como sempre foi.
+const pagar = document.querySelector("[data-pagar]");
+if (pagar) {
+  fetch("/v1/marca-pronta/pagamento")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((corpo) => {
+      if (!corpo?.data?.ativo) return;
+      pagar.hidden = false;
+      const whats = document.querySelector("[data-whats-do-preco]");
+      if (whats) {
+        whats.classList.remove("mp-botao", "mp-botao-claro");
+        whats.classList.add("mp-preco-whats");
+        whats.textContent = "ou combinar pelo WhatsApp";
+      }
+    })
+    .catch(() => {});
+}
