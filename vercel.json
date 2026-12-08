@@ -56,6 +56,10 @@
       "destination": "/marca.html"
     },
     {
+      "source": "/marca/briefing",
+      "destination": "/marca-briefing.html"
+    },
+    {
       "source": "/app",
       "destination": "/app.html"
     },

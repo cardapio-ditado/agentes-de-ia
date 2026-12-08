@@ -7198,6 +7198,7 @@ const PAGINAS_LIMPAS: Record<string, string> = {
   "/privacidade": "privacidade.html",
   "/termos": "termos.html",
   "/marca": "marca.html",
+  "/marca/briefing": "marca-briefing.html",
 };
 
 async function servirEstatico(res: ServerResponse, caminho: string): Promise<void> {

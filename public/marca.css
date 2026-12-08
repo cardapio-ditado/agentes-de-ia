@@ -838,6 +838,246 @@ ol {
   font-size: 13.5px;
 }
 
+/* ============================================================
+   Formulário de pré-call (/marca/briefing)
+   Uma coluna estreita: é para ser preenchido com o polegar.
+   ============================================================ */
+.mp-topo-elo {
+  font-size: 15px;
+}
+.mp-form-pagina {
+  max-width: 720px;
+  padding-block: clamp(32px, 6vw, 72px) clamp(64px, 9vw, 112px);
+}
+.mp-form-titulo {
+  max-width: 14ch;
+}
+.mp-form-pagina > .mp-lide {
+  margin-top: 18px;
+}
+.mp-form {
+  margin-top: clamp(36px, 5vw, 56px);
+}
+.mp-form-aviso {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--verde);
+  border-radius: 12px;
+}
+
+.mp-grupo {
+  margin: 0;
+  padding: 0 0 clamp(32px, 4vw, 44px);
+  border: 0;
+  border-top: 1.5px solid var(--verde);
+  min-width: 0;
+}
+/* A legenda fica "dentro" do grupo, abaixo do fio: float tira a <legend>
+   do comportamento padrão de cortar a borda. */
+.mp-grupo legend {
+  float: left;
+  width: 100%;
+  padding: 18px 0 12px;
+  font-family: var(--f-titulo);
+  font-weight: 500;
+  font-size: clamp(23px, 2.6vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--verde);
+}
+.mp-grupo legend + * {
+  clear: both;
+}
+.mp-grupo legend + .mp-campo {
+  margin-top: 0;
+  padding-top: 6px;
+}
+.mp-grupo-texto {
+  padding-top: 8px;
+  color: var(--tinta-suave);
+}
+
+.mp-campo {
+  display: block;
+  margin-top: 20px;
+}
+.mp-campo > span {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--tinta);
+}
+.mp-campo small {
+  display: block;
+  margin-top: 8px;
+  font-size: 14.5px;
+  color: var(--tinta-suave);
+}
+.mp-campos-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.mp-campo input[type="text"],
+.mp-campo textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(63, 74, 40, 0.42);
+  border-radius: 12px;
+  background: #fffaf3;
+  color: var(--tinta);
+  /* 17px: abaixo de 16px o iPhone dá zoom ao tocar no campo. */
+  font: 400 17px/1.4 var(--f-texto);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.mp-campo textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+.mp-campo input::placeholder,
+.mp-campo textarea::placeholder {
+  color: #7b8068;
+  opacity: 1;
+}
+.mp-campo input[type="text"]:focus-visible,
+.mp-campo textarea:focus-visible {
+  outline: 3px solid var(--terracota);
+  outline-offset: 1px;
+  border-color: var(--verde);
+  border-radius: 12px;
+}
+
+/* Opções de escolha única: o rádio de verdade fica escondido e a etiqueta
+   vira o botão. */
+.mp-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mp-opcao {
+  position: relative;
+  cursor: pointer;
+}
+.mp-opcao input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mp-opcao span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1.5px solid rgba(63, 74, 40, 0.42);
+  border-radius: 999px;
+  background: #fffaf3;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.2;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.mp-opcao input:checked + span {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: var(--creme);
+}
+.mp-opcao input:focus-visible + span {
+  outline: 3px solid var(--terracota);
+  outline-offset: 2px;
+}
+
+/* Lista de arquivos: caixas de marcar de verdade, grandes o bastante. */
+.mp-marcar {
+  margin-top: 8px;
+}
+.mp-marcar label {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--linha);
+  cursor: pointer;
+}
+.mp-marcar input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--verde);
+}
+
+.mp-form-erro {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fffaf3;
+  border: 1.5px solid #a3311a;
+  color: #8a2613;
+  font-weight: 600;
+}
+.mp-form-enviar {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  min-height: 58px;
+  font-size: 17.5px;
+}
+.mp-form-nota {
+  margin-top: 16px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--tinta-suave);
+}
+
+.mp-enviado {
+  margin-top: clamp(36px, 5vw, 56px);
+  padding-top: 28px;
+  border-top: 1.5px solid var(--verde);
+}
+.mp-enviado:focus {
+  outline: none;
+}
+.mp-enviado .mp-lide {
+  margin-top: 16px;
+}
+.mp-enviado-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: 28px;
+}
+.mp-botao-contorno {
+  background: transparent;
+  color: var(--verde);
+  border: 1.5px solid var(--verde);
+  cursor: pointer;
+  font-family: inherit;
+}
+.mp-botao-contorno:hover {
+  background: var(--verde);
+  color: var(--creme);
+}
+.mp-botao-texto {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+
 /* ---------- Telas médias e pequenas ---------- */
 @media (max-width: 900px) {
   .mp-leva,
@@ -911,6 +1151,12 @@ ol {
   .mp-topo .mp-botao-p {
     padding-inline: 14px;
   }
+  .mp-campos-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-enviado-acoes .mp-botao {
+    width: 100%;
+  }
   .mp-heroi-acoes .mp-botao {
     width: 100%;
   }
@@ -921,6 +1167,7 @@ ol {
     scroll-behavior: auto;
   }
   .mp-botao,
+  .mp-opcao span,
   .mp-faq summary::before,
   .mp-faq summary::after {
     transition: none;

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Antes da call — Marca Pronta | Brasa Food</title>
+    <meta name="description" content="Formulário de preparação da call Marca Pronta." />
+    <!-- Página de cliente, enviada por link depois do pagamento: não é para
+         aparecer em busca (e por isso também não entra no sitemap). -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f7ece0" />
+
+    <link rel="preload" href="/fonts/fraunces-titulo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/marca.css" />
+    <link rel="icon" type="image/png" href="/img/favicon-brasa-food.png" />
+    <link rel="apple-touch-icon" href="/img/favicon-brasa-food.png" />
+  </head>
+  <body>
+    <!--
+      Formulário de pré-call da oferta Marca Pronta (/marca/briefing).
+
+      Não existe rota para receber estas respostas, de propósito — é a mesma
+      decisão da landing (ver /js/landing.js): guardar dado de gente pede
+      consentimento e um lugar seguro. Aqui as respostas viram uma mensagem
+      de WhatsApp, e os arquivos (logo, fotos, cardápio) seguem na mesma
+      conversa, que é onde o dono de bar já manda foto todo dia.
+
+      O rascunho fica só no aparelho de quem preenche (localStorage), para a
+      pessoa não perder o que escreveu se for interrompida no meio.
+    -->
+
+    <header class="mp-topo">
+      <div class="mp-caixa mp-topo-dentro">
+        <a class="mp-nome" href="/marca">
+          <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="19" height="26" />
+          Marca Pronta
+        </a>
+        <a class="mp-elo mp-topo-elo" href="https://wa.me/5565981382139" target="_blank" rel="noopener">Tirar dúvida</a>
+      </div>
+    </header>
+
+    <main class="mp-caixa mp-form-pagina">
+      <h1 class="mp-h2 mp-form-titulo">Antes da call, me conta da sua casa.</h1>
+      <p class="mp-lide">
+        Leva uns 5 minutos. Com isso eu chego na call com a base pronta e a
+        gente usa as 2 horas para ajustar, não para perguntar.
+      </p>
+
+      <noscript>
+        <p class="mp-form-aviso">
+          Este formulário precisa de JavaScript para montar a mensagem.
+          <a href="https://wa.me/5565981382139">Me chama no WhatsApp</a> que eu te
+          mando as perguntas por lá.
+        </p>
+      </noscript>
+
+      <form class="mp-form" id="mp-briefing" novalidate>
+        <fieldset class="mp-grupo">
+          <legend>A casa</legend>
+          <label class="mp-campo">
+            <span>Nome da casa</span>
+            <input type="text" name="casa" required maxlength="60" autocomplete="organization" />
+          </label>
+          <label class="mp-campo">
+            <span>Seu nome</span>
+            <input type="text" name="nome" required maxlength="60" autocomplete="name" />
+          </label>
+          <div class="mp-campos-2">
+            <label class="mp-campo">
+              <span>Cidade</span>
+              <input type="text" name="cidade" maxlength="50" autocomplete="address-level2" />
+            </label>
+            <label class="mp-campo">
+              <span>Instagram da casa</span>
+              <input type="text" name="instagram" maxlength="40" placeholder="@" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            </label>
+          </div>
+          <label class="mp-campo">
+            <span>Que tipo de casa é?</span>
+            <input type="text" name="tipo" maxlength="60" placeholder="Bar com música ao vivo, pizzaria, boteco…" />
+          </label>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>A IA</legend>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-ia">
+            <span id="mp-rot-ia">Qual você usa hoje?</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="ia" value="Claude" required /><span>Claude</span></label>
+              <label class="mp-opcao"><input type="radio" name="ia" value="ChatGPT" /><span>ChatGPT</span></label>
+              <label class="mp-opcao"><input type="radio" name="ia" value="nenhuma ainda" /><span>Nenhuma ainda</span></label>
+            </div>
+          </div>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-conta">
+            <span id="mp-rot-conta">Sua conta é paga?</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="conta" value="conta paga" /><span>Sim</span></label>
+              <label class="mp-opcao"><input type="radio" name="conta" value="conta gratuita" /><span>Não</span></label>
+              <label class="mp-opcao"><input type="radio" name="conta" value="não sabe se a conta é paga" /><span>Não sei</span></label>
+            </div>
+            <small>Se não usa nenhuma ou não sabe, tudo bem: a gente resolve antes da call.</small>
+          </div>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>A marca</legend>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-logo">
+            <span id="mp-rot-logo">Você tem o logo?</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="logo" value="tenho o arquivo" /><span>Tenho o arquivo</span></label>
+              <label class="mp-opcao"><input type="radio" name="logo" value="só a imagem do Instagram" /><span>Só a imagem do Instagram</span></label>
+              <label class="mp-opcao"><input type="radio" name="logo" value="não tenho" /><span>Não tenho</span></label>
+            </div>
+          </div>
+          <label class="mp-campo">
+            <span>Cores da casa</span>
+            <input type="text" name="cores" maxlength="80" placeholder="Verde e creme, por exemplo. Se não souber, escreva “não sei”." />
+          </label>
+          <label class="mp-campo">
+            <span>A casa em três palavras</span>
+            <input type="text" name="palavras" maxlength="80" placeholder="Raiz, família, brasa…" />
+            <small>É daqui que sai o jeito de falar das artes.</small>
+          </label>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>As artes de hoje</legend>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-quem">
+            <span id="mp-rot-quem">Quem faz?</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="quem" value="agência" /><span>Agência</span></label>
+              <label class="mp-opcao"><input type="radio" name="quem" value="designer" /><span>Designer</span></label>
+              <label class="mp-opcao"><input type="radio" name="quem" value="eu ou a equipe" /><span>Eu ou a equipe</span></label>
+              <label class="mp-opcao"><input type="radio" name="quem" value="ninguém" /><span>Ninguém</span></label>
+            </div>
+          </div>
+          <div class="mp-campo" role="radiogroup" aria-labelledby="mp-rot-qtd">
+            <span id="mp-rot-qtd">Quantas por semana?</span>
+            <div class="mp-opcoes">
+              <label class="mp-opcao"><input type="radio" name="quantas" value="1 ou 2 por semana" /><span>1 ou 2</span></label>
+              <label class="mp-opcao"><input type="radio" name="quantas" value="3 a 5 por semana" /><span>3 a 5</span></label>
+              <label class="mp-opcao"><input type="radio" name="quantas" value="mais de 5 por semana" /><span>Mais de 5</span></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>As três skills</legend>
+          <label class="mp-campo">
+            <span>Promoções que você mais faz</span>
+            <textarea name="promocoes" rows="3" maxlength="240" placeholder="Chope em dobro na quinta, rodízio de petiscos, combo de aniversário…"></textarea>
+          </label>
+          <label class="mp-campo">
+            <span>Programação da semana</span>
+            <textarea name="programacao" rows="3" maxlength="240" placeholder="Música ao vivo de quinta a sábado, jogo no telão, almoço no domingo…"></textarea>
+          </label>
+          <label class="mp-campo">
+            <span>Datas que você não deixa passar</span>
+            <textarea name="datas" rows="2" maxlength="200" placeholder="Dia das Mães, aniversário da casa, jogos do Brasil…"></textarea>
+          </label>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>Gosto</legend>
+          <label class="mp-campo">
+            <span>Dois ou três perfis com artes que você gosta</span>
+            <textarea name="referencias" rows="2" maxlength="200" placeholder="@ de bares, restaurantes ou marcas. Não precisa ser do seu ramo." autocapitalize="none"></textarea>
+          </label>
+          <label class="mp-campo">
+            <span>O que você não quer ver nas suas artes</span>
+            <textarea name="evitar" rows="2" maxlength="200" placeholder="Muito texto, cor neon, foto de banco de imagem…"></textarea>
+          </label>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>A call</legend>
+          <label class="mp-campo">
+            <span>Melhores dias e horários</span>
+            <input type="text" name="agenda" maxlength="100" placeholder="Terça ou quarta de manhã, por exemplo" />
+          </label>
+        </fieldset>
+
+        <fieldset class="mp-grupo">
+          <legend>Os arquivos</legend>
+          <p class="mp-grupo-texto">
+            Eles vão pelo WhatsApp, na mesma conversa, logo depois desta
+            mensagem. Marque o que você consegue mandar.
+          </p>
+          <div class="mp-marcar">
+            <label><input type="checkbox" name="arquivos" value="logo" /><span>Logo, no melhor arquivo que tiver</span></label>
+            <label><input type="checkbox" name="arquivos" value="fotos" /><span>Pelo menos 10 fotos do lugar e dos pratos</span></label>
+            <label><input type="checkbox" name="arquivos" value="cardápio" /><span>Cardápio, em PDF ou foto</span></label>
+            <label><input type="checkbox" name="arquivos" value="artes antigas" /><span>Três ou quatro artes que você já postou</span></label>
+          </div>
+        </fieldset>
+
+        <p class="mp-form-erro" id="mp-form-erro" role="alert" hidden></p>
+        <button type="submit" class="mp-botao mp-form-enviar">Enviar pelo WhatsApp</button>
+        <p class="mp-form-nota">
+          O site não guarda suas respostas. Elas ficam só no seu aparelho até
+          você enviar, e seguem direto para o meu WhatsApp.
+        </p>
+      </form>
+
+      <!-- Aparece depois do envio. -->
+      <section class="mp-enviado" id="mp-enviado" hidden tabindex="-1">
+        <h2 class="mp-h2">Abri o seu WhatsApp.</h2>
+        <p class="mp-lide">
+          Envie a mensagem que já está escrita. Depois, na mesma conversa, mande
+          os arquivos: <span id="mp-enviado-arquivos">logo, fotos e cardápio</span>.
+        </p>
+        <div class="mp-enviado-acoes">
+          <a class="mp-botao" id="mp-enviado-abrir" href="https://wa.me/5565981382139" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>
+          <button type="button" class="mp-botao mp-botao-contorno" id="mp-enviado-copiar">Copiar respostas</button>
+          <button type="button" class="mp-elo mp-botao-texto" id="mp-enviado-editar">Voltar e editar</button>
+        </div>
+        <p class="mp-form-nota" id="mp-enviado-status" role="status"></p>
+      </section>
+    </main>
+
+    <footer class="mp-rodape">
+      <div class="mp-caixa mp-rodape-dentro">
+        <div>
+          <a class="mp-rodape-marca" href="/">
+            <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="16" height="22" />
+            Brasa Food
+          </a>
+          <p class="mp-rodape-id">
+            Kadu Meoli, Cuiabá / MT<br />
+            <a href="mailto:kadumeoli@gmail.com">kadumeoli@gmail.com</a><br />
+            <a href="https://wa.me/5565981382139">(65) 98138-2139</a>
+          </p>
+        </div>
+        <nav class="mp-rodape-elos" aria-label="Rodapé">
+          <a href="/marca">Marca Pronta</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/termos">Termos</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="/js/marca-briefing.js"></script>
+  </body>
+</html>
