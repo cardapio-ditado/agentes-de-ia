@@ -56,6 +56,15 @@ export function pagamentoAtivo(env: Ambiente = process.env): boolean {
   return Boolean(env.ASAAS_API_KEY?.trim());
 }
 
+/**
+ * Chave configurada, mas do ambiente de testes (sandbox) do Asaas. A cobrança
+ * de sandbox não recebe dinheiro de verdade, então o botão de pagar não pode
+ * aparecer para o público: nesse modo a página só abre com ?teste=1.
+ */
+export function pagamentoEmTeste(env: Ambiente = process.env): boolean {
+  return pagamentoAtivo(env) && (env.ASAAS_AMBIENTE ?? "sandbox") !== "producao";
+}
+
 function baseDoAsaas(env: Ambiente): string {
   return (env.ASAAS_AMBIENTE ?? "sandbox") === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
 }

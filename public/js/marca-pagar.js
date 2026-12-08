@@ -36,6 +36,7 @@ const erro = document.getElementById("pg-erro");
 const enviar = document.getElementById("pg-enviar");
 const status = document.getElementById("pg-status");
 
+const EM_TESTE = new URLSearchParams(location.search).has("teste");
 const reais = (valor) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: valor % 1 ? 2 : 0 }).format(valor);
 
 function mostrar(nome) {
@@ -123,7 +124,7 @@ async function olhar(conferir) {
   } catch (e) {
     if (e.status === 404) {
       token = "";
-      history.replaceState(null, "", location.pathname);
+      history.replaceState(null, "", location.pathname + location.search);
       parar();
       await abrirDados();
     }
@@ -157,9 +158,11 @@ async function abrirDados() {
   } catch {
     config = { ativo: false };
   }
-  if (!config.ativo) {
+  // Chave de sandbox: a cobrança é de mentira. Só abre para quem veio testar (?teste=1).
+  if (!config.ativo || (config.teste && !EM_TESTE)) {
     return foraDoAr("O pagamento é pelo WhatsApp.", "Me chama que eu te mando o Pix e já reservo a sua call.", false);
   }
+  document.getElementById("pg-aviso-teste").hidden = !config.teste;
   document.getElementById("pg-valor-texto").textContent = reais(config.valor);
   mostrar("dados");
 }
@@ -242,7 +245,7 @@ document.getElementById("pg-ja-paguei").addEventListener("click", async (evento)
 const recomecar = async () => {
   parar();
   token = "";
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
   mostrar("carregando");
   await abrirDados();
 };

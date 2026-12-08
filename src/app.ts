@@ -381,6 +381,7 @@ import {
   estadoDoPedido as estadoDoPedidoDaMarca,
   ligarBriefingAoPedido,
   pagamentoAtivo,
+  pagamentoEmTeste,
   pedidosDaAdministracao,
   receberAviso as receberAvisoDoAsaas,
   valorDaCall,
@@ -6499,7 +6500,7 @@ async function roteasApi(
 
     // GET /v1/marca-pronta/pagamento — a página pergunta se dá para pagar pelo site, e quanto
     if (metodo === "GET" && p[1] === "pagamento") {
-      return ok(res, { ativo: pagamentoAtivo(), valor: valorDaCall() });
+      return ok(res, { ativo: pagamentoAtivo(), teste: pagamentoEmTeste(), valor: valorDaCall() });
     }
     // POST /v1/marca-pronta/pedido — cria o pedido e a cobrança no Asaas (Pix ou cartão)
     if (metodo === "POST" && p[1] === "pedido") {

@@ -100,7 +100,8 @@ if (pagar) {
   fetch("/v1/marca-pronta/pagamento")
     .then((r) => (r.ok ? r.json() : null))
     .then((corpo) => {
-      if (!corpo?.data?.ativo) return;
+      // Em modo de teste (chave de sandbox) o botão não aparece para o público.
+      if (!corpo?.data?.ativo || corpo.data.teste) return;
       pagar.hidden = false;
       const whats = document.querySelector("[data-whats-do-preco]");
       if (whats) {

@@ -7,6 +7,7 @@ import {
   documentoDoCorpo,
   lerAviso,
   pagamentoAtivo,
+  pagamentoEmTeste,
   pedidoDoCorpo,
   statusDoAsaas,
   tokenDoAvisoConfere,
@@ -33,6 +34,13 @@ test("sem a chave do Asaas o pagamento pelo site fica desligado", () => {
   assert.equal(pagamentoAtivo({ ASAAS_API_KEY: "   " }), false);
   assert.equal(pagamentoAtivo({ ASAAS_API_KEY: "chave" }), true);
   recusa(() => Asaas.doAmbiente({}), 503, /ainda não está ligado/);
+});
+
+test("chave de sandbox é modo de teste: só a de produção abre o pagamento ao público", () => {
+  assert.equal(pagamentoEmTeste({}), false);
+  assert.equal(pagamentoEmTeste({ ASAAS_API_KEY: "chave" }), true);
+  assert.equal(pagamentoEmTeste({ ASAAS_API_KEY: "chave", ASAAS_AMBIENTE: "sandbox" }), true);
+  assert.equal(pagamentoEmTeste({ ASAAS_API_KEY: "chave", ASAAS_AMBIENTE: "producao" }), false);
 });
 
 test("CPF só passa com os dois dígitos verificadores certos", () => {
