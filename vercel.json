@@ -6,6 +6,13 @@
       "maxDuration": 300
     }
   },
+  "redirects": [
+    {
+      "source": "/arte",
+      "destination": "https://wa.me/5565981382139?text=Oi%20Kadu%21%20Quero%20ver%20como%20fica%20a%20arte%20do%20meu%20bar",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/v1/:caminho*",
