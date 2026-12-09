@@ -1,4 +1,5 @@
 import { contarVisita } from "./marca-visita.js";
+import { eventoDaMeta } from "./meta-pixel.js";
 
 contarVisita("marca");
 
@@ -100,7 +101,10 @@ if (comparador) {
 // entra no contador como a etapa "arte", para a administração ver quantos
 // pediram (a conversa em si fica no WhatsApp do Kadu).
 for (const botao of document.querySelectorAll("[data-arte-gratis]")) {
-  botao.addEventListener("click", () => contarVisita("arte"));
+  botao.addEventListener("click", () => {
+    contarVisita("arte");
+    eventoDaMeta("Contact", { content_name: "Arte grátis" });
+  });
 }
 
 // ---------- Pagar pelo site ----------

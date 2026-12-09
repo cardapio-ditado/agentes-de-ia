@@ -7,6 +7,7 @@
  */
 
 import { contarVisita } from "./marca-visita.js";
+import { eventoDaMeta } from "./meta-pixel.js";
 
 const BASE = "/v1/ebook";
 contarVisita("ebook");
@@ -90,6 +91,7 @@ function desenhar(pedido) {
         return li;
       }),
     );
+    if (!EM_TESTE) eventoDaMeta("Purchase", { value: pedido.valor, currency: "BRL", content_name: "Muse no Balcão" }, `compra-${token.slice(0, 16)}`);
     const jaEstava = !telas.pago.hidden;
     mostrar("pago");
     if (!jaEstava) telas.pago.focus();
@@ -210,6 +212,7 @@ form.addEventListener("submit", async (evento) => {
     token = pedido.token;
     form.elements.documento.value = "";
     history.replaceState(null, "", `#${token}`);
+    if (!EM_TESTE) eventoDaMeta("InitiateCheckout", { value: pedido.valor, currency: "BRL", num_items: 1 + dados.extras.length }, `inicio-${token.slice(0, 16)}`);
     desenhar(pedido);
     acompanhar();
     document.getElementById("comprar").scrollIntoView();
