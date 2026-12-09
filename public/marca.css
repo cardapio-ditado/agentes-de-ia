@@ -1747,3 +1747,10 @@ a.mp-form-enviar {
     transition: none;
   }
 }
+
+/* Oferta do ebook (porta de entrada de R$ 19). */
+.mp-heroi-ebook { margin-top: 10px; font-size: 15px; }
+.mp-ebook-grade { display: grid; grid-template-columns: 96px 1fr; gap: 20px; align-items: center; }
+.mp-ebook-capa { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 12px 28px -14px rgba(40, 25, 15, 0.5); }
+.mp-ebook-texto { margin: 14px 0 20px; max-width: 34rem; }
+@media (min-width: 720px) { .mp-ebook-grade { grid-template-columns: 180px 1fr; gap: 40px; } }
