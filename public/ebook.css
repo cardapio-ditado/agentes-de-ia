@@ -27,3 +27,7 @@
 .eb-heroi-grade > * { min-width: 0; }
 .eb-heroi .mp-h1-display { font-size: clamp(40px, 11.5vw, 96px); line-height: 0.9; white-space: normal; }
 @media (min-width: 860px) { .eb-heroi .mp-h1-display { font-size: clamp(56px, 6.4vw, 96px); } }
+.eb-guardar { margin: 1rem 0 0.5rem; color: #5b4f46; }
+.eb-copiar-link { margin: 0 0 1.2rem; white-space: normal; }
+.eb-perdi { margin-top: 1.2rem; text-align: center; }
+.eb-perdi a { color: #3f4a28; font-weight: 600; }

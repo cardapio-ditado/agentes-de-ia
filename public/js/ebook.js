@@ -248,6 +248,17 @@ document.getElementById("pg-ja-paguei").addEventListener("click", async (evento)
   }
 });
 
+for (const botao of document.querySelectorAll(".eb-copiar-link")) {
+  botao.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      botao.textContent = "Link copiado. Guarde no bloco de notas ou mande pra você no WhatsApp.";
+    } catch {
+      botao.textContent = location.href;
+    }
+  });
+}
+
 const recomecar = async () => {
   parar();
   token = "";

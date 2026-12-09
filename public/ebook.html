@@ -94,7 +94,7 @@
                 <label class="mp-campo">
                   <span>E-mail</span>
                   <input type="email" name="email" required maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" />
-                  <small>Pra você achar o pedido de novo se fechar a página.</small>
+                  <small>Se você perder o link do pedido, é por ele que eu te acho e reenvio.</small>
                 </label>
                 <label class="mp-campo">
                   <span>CPF ou CNPJ</span>
@@ -116,6 +116,7 @@
               <button type="submit" class="mp-botao mp-form-enviar" id="pg-enviar">Ir para o pagamento</button>
               <p class="mp-form-nota">Pagamento processado pelo Asaas. Download liberado assim que o pagamento cair. <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p>
             </form>
+            <p class="eb-perdi"><a href="https://wa.me/5565981382139?text=Oi%20Kadu!%20Comprei%20o%20ebook%20Muse%20no%20Balc%C3%A3o%20e%20perdi%20o%20link.%20Meu%20e-mail%20%C3%A9%3A%20" target="_blank" rel="noopener">Já paguei e perdi o link</a></p>
           </section>
 
           <section id="pg-pix" hidden>
@@ -136,6 +137,8 @@
 
           <div id="pg-espera" hidden>
             <p class="mp-form-andamento" id="pg-status" role="status" aria-live="polite">Aguardando o pagamento…</p>
+            <p class="eb-guardar">Vai sair pra abrir o banco? Guarde o link deste pedido: é nele que os downloads aparecem.</p>
+            <button type="button" class="mp-botao mp-botao-contorno eb-copiar-link">Copiar link do meu pedido</button>
             <div class="mp-enviado-acoes">
               <button type="button" class="mp-botao mp-botao-contorno" id="pg-ja-paguei">Já paguei</button>
               <button type="button" class="mp-elo mp-botao-texto" id="pg-trocar">Trocar a forma de pagamento</button>
@@ -146,6 +149,7 @@
             <h2 class="mp-h2 mp-form-titulo">Pagamento confirmado.</h2>
             <p class="mp-lide">Baixe seus arquivos. Guarde este endereço: ele abre os downloads de novo quando você quiser.</p>
             <ul class="eb-downloads" id="eb-downloads"></ul>
+            <button type="button" class="mp-botao mp-botao-contorno eb-copiar-link">Copiar link do meu pedido</button>
             <div class="eb-oferta">
               <h3>Quer a arte do teu bar pronta também?</h3>
               <p>Me manda no WhatsApp o logo e a promoção da semana. Eu devolvo a arte pronta, com a cara da tua casa, de graça.</p>
