@@ -143,6 +143,11 @@ export const LIMITES_DURAVEIS = {
   // Contador de visitas: a página avisa uma vez por visita. O teto é para um
   // script não inflar o número (nem encher o banco) recarregando sem parar.
   visitaDaMarca: new LimiteDuravel("marca-pronta:visita", 40, 10 * 60_000),
+  // Ebook Muse no Balcão: mesmo desenho do pagamento da Marca Pronta. O
+  // download é por pedido pago; o teto só segura script baixando em laço.
+  pedidoDoEbook: new LimiteDuravel("ebook:pedido", 10, 60 * 60_000),
+  estadoDoPedidoDoEbook: new LimiteDuravel("ebook:estado", 300, 10 * 60_000),
+  arquivoDoEbook: new LimiteDuravel("ebook:arquivo", 40, 60 * 60_000),
   // Foto do checklist: por execução (o token) e por IP. Um checklist grande
   // tem dezenas de fotos e a equipe toda divide o IP da casa.
   fotoPorExecucao: new LimiteDuravel("checklist-foto:execucao", 80, 10 * 60_000),

@@ -1,0 +1,29 @@
+/* Página /ebook — o que não está em marca.css. */
+.eb-heroi { padding: 2.5rem 0 3rem; }
+.eb-heroi-grade { display: grid; gap: 2.5rem; align-items: center; }
+@media (min-width: 860px) { .eb-heroi-grade { grid-template-columns: 1.15fr 0.85fr; } }
+.eb-kicker { font-size: 0.9rem; letter-spacing: 0.02em; color: #b3511f; margin: 0 0 1rem; font-weight: 600; }
+.eb-capa { width: min(100%, 360px); height: auto; justify-self: center; border-radius: 6px; box-shadow: 0 24px 50px -20px rgba(40, 25, 15, 0.45); transform: rotate(2deg); }
+.eb-lista { padding: 0; margin: 1.5rem 0 2rem; list-style: none; display: grid; gap: 0.9rem; max-width: 46rem; }
+.eb-lista li { padding-left: 1.4rem; position: relative; line-height: 1.5; }
+.eb-lista li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #e2783a; }
+.eb-amostras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; max-width: 46rem; }
+.eb-amostras img { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 10px 24px -14px rgba(40, 25, 15, 0.5); }
+.eb-autor { margin-top: 1.8rem; max-width: 46rem; color: #5b4f46; line-height: 1.5; }
+.eb-extras { display: grid; gap: 0.6rem; }
+.eb-extra { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center; padding: 0.85rem 1rem; border: 1.5px solid #d9c6ae; border-radius: 10px; background: #fffaf3; cursor: pointer; }
+.eb-extra:has(input:checked) { border-color: #3f4a28; background: #f1ead9; }
+.eb-extra input { width: 1.2rem; height: 1.2rem; accent-color: #3f4a28; }
+.eb-extra b { display: block; }
+.eb-extra small { color: #6f6258; }
+.eb-extra .eb-preco { font-weight: 700; white-space: nowrap; }
+.eb-total { font-size: 1.15rem; margin: 1rem 0 0.4rem; }
+.eb-downloads { list-style: none; padding: 0; margin: 1.2rem 0 2rem; display: grid; gap: 0.6rem; }
+.eb-downloads a { display: block; padding: 0.9rem 1.1rem; border-radius: 10px; background: #3f4a28; color: #f6ede1; text-decoration: none; font-weight: 600; }
+.eb-downloads a:focus-visible { outline: 3px solid #e2783a; outline-offset: 2px; }
+.eb-oferta { padding: 1.4rem; border-radius: 12px; background: #f1ead9; }
+.eb-oferta h3 { margin: 0 0 0.5rem; }
+.mp-rodape-aviso { text-align: center; font-size: 0.8rem; color: #8a7d72; margin: 1rem auto 0; padding: 0 1rem; }
+.eb-heroi-grade > * { min-width: 0; }
+.eb-heroi .mp-h1-display { font-size: clamp(40px, 11.5vw, 96px); line-height: 0.9; white-space: normal; }
+@media (min-width: 860px) { .eb-heroi .mp-h1-display { font-size: clamp(56px, 6.4vw, 96px); } }

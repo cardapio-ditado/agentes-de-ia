@@ -387,6 +387,7 @@ import {
   valorDaCall,
 } from "./marcaProntaPagamento.js";
 import { contarVisita as contarVisitaDaMarca, funilDaMarcaPronta } from "./marcaProntaVisitas.js";
+import { ITENS as ITENS_DO_EBOOK, arquivoDoPedido as arquivoDoEbook, criarPedidoDoEbook, estadoDoPedidoDoEbook } from "./ebookMuse.js";
 import {
   PedidoInvalido,
   chaveDoLinkConfere,
@@ -6545,6 +6546,40 @@ async function roteasApi(
     return ok(res, await comErroDoBriefing(() => estadoDoPedidoDaMarca(p[2]!, conferir)));
   }
 
+  // ---- Ebook Muse no Balcão: /v1/ebook/... (brasafood.app/ebook) ----
+  // Sem chave de API: quem compra é o público. O preço mora no servidor; o
+  // webhook é o mesmo da Marca Pronta (/v1/marca-pronta/asaas).
+  if (p[0] === "ebook") {
+    // GET /v1/ebook/oferta — itens e preços, e se o pagamento está ligado
+    if (metodo === "GET" && p[1] === "oferta" && p.length === 2) {
+      return ok(res, { ativo: pagamentoAtivo(), teste: pagamentoEmTeste(), itens: Object.values(ITENS_DO_EBOOK).map(({ id, nome, valor }) => ({ id, nome, valor })) });
+    }
+    // POST /v1/ebook/pedido — cria o pedido e a cobrança no Asaas
+    if (metodo === "POST" && p[1] === "pedido" && p.length === 2) {
+      await exigirRitmo("Muitas tentativas de pagamento seguidas. Espere alguns minutos e tente de novo.", [LIMITES_DURAVEIS.pedidoDoEbook, ipDe(req)]);
+      const corpo = (await lerJson(req, 5_000)) as Record<string, unknown>;
+      if (String(corpo.site ?? "")) return ok(res, { ok: true }); // armadilha de robô
+      return ok(res, await comErroDoBriefing(() => criarPedidoDoEbook(corpo)), 201);
+    }
+    // GET /v1/ebook/pedido/:token[?conferir=1]
+    if (metodo === "GET" && p[1] === "pedido" && p.length === 3) {
+      await exigirRitmo("Muitas consultas seguidas. Espere um instante.", [LIMITES_DURAVEIS.estadoDoPedidoDoEbook, ipDe(req)]);
+      return ok(res, await comErroDoBriefing(() => estadoDoPedidoDoEbook(p[2]!, url.searchParams.get("conferir") === "1")));
+    }
+    // GET /v1/ebook/arquivo/:token/:arquivo — o download, só de pedido pago
+    if (metodo === "GET" && p[1] === "arquivo" && p.length === 4) {
+      await exigirRitmo("Muitos downloads seguidos. Espere alguns minutos.", [LIMITES_DURAVEIS.arquivoDoEbook, ipDe(req)]);
+      const arquivo = await comErroDoBriefing(() => arquivoDoEbook(p[2]!, p[3]!));
+      res.statusCode = 200;
+      res.setHeader("Content-Type", arquivo.tipo);
+      res.setHeader("Content-Length", String(arquivo.conteudo.length));
+      res.setHeader("Content-Disposition", `attachment; filename="${arquivo.nome}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.end(arquivo.conteudo);
+      return;
+    }
+  }
+
   // ---- Trabalhe conosco: /v1/vaga/:casa ----
   // O link que a casa põe no Instagram e no balcão. Cai na lista de
   // candidatos do RH; só existe para quem tem o módulo.
@@ -7357,6 +7392,7 @@ const PAGINAS_LIMPAS: Record<string, string> = {
   "/marca/briefing": "marca-briefing.html",
   "/marca/admin": "marca-admin.html",
   "/marca/pagar": "marca-pagar.html",
+  "/ebook": "ebook.html",
 };
 
 async function servirEstatico(res: ServerResponse, caminho: string): Promise<void> {

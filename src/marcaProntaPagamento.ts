@@ -36,6 +36,8 @@ const AVISOS = "marca_pronta_avisos";
 
 /** O que identifica, no Asaas, uma cobrança que é daqui (a conta pode ter outras, como o Vale). */
 const PREFIXO_DA_REFERENCIA = "marca-pronta:";
+/** As cobranças do ebook Muse no Balcão (src/ebookMuse.ts). */
+export const PREFIXO_DO_EBOOK = "ebook-muse:";
 
 const VALOR_PADRAO = 497;
 
@@ -248,7 +250,16 @@ export class Asaas {
     };
   }
 
-  async criarCobranca(dados: { pedido: PedidoValidado; pedidoId: string; valor: number; hoje: string }): Promise<CobrancaDoAsaas> {
+  async criarCobranca(dados: {
+    pedido: PedidoValidado;
+    pedidoId: string;
+    valor: number;
+    hoje: string;
+    /** O que aparece na fatura. Padrão: a call. */
+    descricao?: string;
+    /** Prefixo da referência, que diz ao webhook de que produto é a cobrança. Padrão: a call. */
+    prefixo?: string;
+  }): Promise<CobrancaDoAsaas> {
     const cliente = await this.cliente(dados.pedido);
     return this.converter(
       await this.chamar("POST", "/payments", {
@@ -256,8 +267,8 @@ export class Asaas {
         billingType: dados.pedido.forma === "pix" ? "PIX" : "CREDIT_CARD",
         value: Number(dados.valor.toFixed(2)),
         dueDate: dados.hoje,
-        description: "Call Marca Pronta",
-        externalReference: `${PREFIXO_DA_REFERENCIA}${dados.pedidoId}`,
+        description: dados.descricao ?? "Call Marca Pronta",
+        externalReference: `${dados.prefixo ?? PREFIXO_DA_REFERENCIA}${dados.pedidoId}`,
       }),
     );
   }
@@ -444,7 +455,11 @@ export async function receberAviso(tokenRecebido: string, corpo: string, env: Am
     if (aviso.cobrancaId) {
       const cobranca = await Asaas.doAmbiente(env).consultar(aviso.cobrancaId);
       if (!cobranca) resultado = "cobrança não encontrada no Asaas";
-      else if (!cobranca.referencia?.startsWith(PREFIXO_DA_REFERENCIA)) resultado = "cobrança de outro produto";
+      else if (cobranca.referencia?.startsWith(PREFIXO_DO_EBOOK)) {
+        // O ebook usa a mesma conta e o mesmo webhook; quem resolve é o módulo dele.
+        const { avisoDoEbook } = await import("./ebookMuse.js");
+        resultado = await avisoDoEbook(cobranca.referencia.slice(PREFIXO_DO_EBOOK.length), cobranca.status);
+      } else if (!cobranca.referencia?.startsWith(PREFIXO_DA_REFERENCIA)) resultado = "cobrança de outro produto";
       else {
         const pedidoId = cobranca.referencia.slice(PREFIXO_DA_REFERENCIA.length);
         if (cobranca.status === "aprovado") {

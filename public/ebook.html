@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Muse no Balcão — o agente de IA da Meta na gestão do seu bar | Brasa Food</title>
+    <meta name="description" content="Ebook de Kadu Meoli: como usar o Muse, o agente de IA da Meta, na gestão do bar. 9 usos com pedidos prontos, por R$ 19." />
+    <meta property="og:title" content="Muse no Balcão — ebook de Kadu Meoli" />
+    <meta property="og:description" content="O agente de IA da Meta trabalhando na gestão do seu bar. Pedidos prontos pra colar. R$ 19." />
+    <meta property="og:image" content="https://brasafood.app/img/ebook/capa.webp" />
+    <meta name="theme-color" content="#f7ece0" />
+    <link rel="preload" href="/fonts/fraunces-titulo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/marca.css" />
+    <link rel="stylesheet" href="/ebook.css" />
+    <link rel="icon" type="image/png" href="/img/favicon-brasa-food.png" />
+  </head>
+  <body>
+    <!--
+      Venda do ebook "Muse no Balcão" (/ebook). A página cria o pedido em
+      /v1/ebook/pedido com os extras marcados; o servidor calcula o total,
+      abre a cobrança no Asaas e devolve o Pix ou o link do cartão. Pago, a
+      mesma página mostra os downloads. O pedido aberto fica no endereço,
+      depois do "#", para a pessoa voltar do aplicativo do banco.
+    -->
+    <header class="mp-topo">
+      <div class="mp-caixa mp-topo-dentro">
+        <a class="mp-nome" href="#topo">
+          <img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="19" height="26" />
+          Muse no Balcão
+        </a>
+        <a class="mp-botao mp-botao-p" href="#comprar">Comprar por R$ 19</a>
+      </div>
+    </header>
+
+    <main id="topo">
+      <section class="eb-heroi" id="eb-vitrine">
+        <div class="mp-caixa eb-heroi-grade">
+          <div>
+            <p class="eb-kicker">Ebook · 13 páginas · download na hora</p>
+            <h1 class="mp-h1">
+              <span class="mp-h1-serifa">Todo mundo tem um.</span>
+              <span class="mp-h1-display">Põe ele<br />pra trabalhar.</span>
+            </h1>
+            <p class="mp-heroi-lide">
+              O Muse, o agente de IA da Meta, virou o bichinho da moda. Neste guia eu mostro como colocar ele na gestão do
+              bar: escala, cotação, fechamento do caixa, avaliação, plano do mês. Com os pedidos prontos pra colar.
+            </p>
+            <div class="mp-heroi-acoes">
+              <a class="mp-botao" href="#comprar">Quero o ebook por R$ 19</a>
+              <a class="mp-elo" href="#dentro">Ver o que tem dentro</a>
+            </div>
+          </div>
+          <img class="eb-capa" src="/img/ebook/capa.webp" alt="Capa do ebook Muse no Balcão: Kadu Meoli com o Muse na palma da mão" width="642" height="909" />
+        </div>
+      </section>
+
+      <section class="mp-secao" id="dentro">
+        <div class="mp-caixa">
+          <h2 class="mp-h2">O que tem dentro.</h2>
+          <ul class="eb-lista">
+            <li><b>O que o Muse é e o que não é.</b> Onde ele ajuda no bar e onde ele não entra, como atender teu cliente no WhatsApp.</li>
+            <li><b>O primeiro dia.</b> O pedido pra apresentar o teu bar uma vez e a ordem segura de liberar permissões.</li>
+            <li><b>9 usos com pedido pronto.</b> Bom dia do gerente, cotação, escala, programação, leitura do fechamento, avaliação, plano do mês, concorrência e orçamento de evento.</li>
+            <li><b>Espaços.</b> Três ferramentas pra ele criar: checklist, contagem de estoque e controle de quebra.</li>
+            <li><b>A rotina de 15 minutos</b> e os cuidados que ninguém conta: dados, conferência de número e aprovação.</li>
+          </ul>
+          <div class="eb-amostras">
+            <img src="/img/ebook/labubu.webp" alt="Página do ebook: O Labubu da Meta" width="642" height="909" loading="lazy" />
+            <img src="/img/ebook/usos.webp" alt="Página do ebook com pedidos prontos para colar no Muse" width="642" height="909" loading="lazy" />
+            <img src="/img/ebook/espacos.webp" alt="Página do ebook sobre os Espaços do Muse" width="642" height="909" loading="lazy" />
+          </div>
+          <p class="eb-autor">
+            Escrito por <b>Kadu Meoli</b>, fundador do Ditado Popular em Cuiabá (2008), presidente da Libre-MT e associado da
+            Abrasel. Guia independente, sem vínculo com a Meta.
+          </p>
+        </div>
+      </section>
+
+      <section class="mp-secao eb-compra" id="comprar">
+        <div class="mp-caixa mp-form-pagina">
+          <p class="mp-form-erro" id="pg-aviso-teste" hidden>Modo de teste: esta cobrança não recebe dinheiro de verdade.</p>
+          <p class="mp-lide" id="pg-carregando">Carregando…</p>
+
+          <section id="pg-dados" hidden>
+            <h2 class="mp-h2 mp-form-titulo">Garanta o seu.</h2>
+            <form class="mp-form" id="pg-form" novalidate>
+              <fieldset class="mp-grupo">
+                <legend>Leve junto (opcional)</legend>
+                <div class="eb-extras" id="eb-extras"></div>
+              </fieldset>
+              <fieldset class="mp-grupo">
+                <legend>Seus dados</legend>
+                <label class="mp-campo"><span>Nome completo</span><input type="text" name="nome" required maxlength="80" autocomplete="name" /></label>
+                <label class="mp-campo">
+                  <span>E-mail</span>
+                  <input type="email" name="email" required maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" />
+                  <small>Pra você achar o pedido de novo se fechar a página.</small>
+                </label>
+                <label class="mp-campo">
+                  <span>CPF ou CNPJ</span>
+                  <input type="text" name="documento" required maxlength="20" autocomplete="off" />
+                  <small>O Asaas exige o documento para emitir a cobrança. Ele não fica guardado no site.</small>
+                </label>
+                <label class="mp-campo"><span>WhatsApp (se quiser)</span><input type="tel" name="whatsapp" maxlength="20" autocomplete="tel" inputmode="tel" /></label>
+              </fieldset>
+              <fieldset class="mp-grupo">
+                <legend>Como você quer pagar</legend>
+                <div class="mp-opcoes">
+                  <label class="mp-opcao"><input type="radio" name="forma" value="pix" checked /><span>Pix</span></label>
+                  <label class="mp-opcao"><input type="radio" name="forma" value="cartao" /><span>Cartão de crédito</span></label>
+                </div>
+              </fieldset>
+              <input type="text" name="site" tabindex="-1" autocomplete="off" class="mp-armadilha" aria-hidden="true" />
+              <p class="eb-total">Total: <strong id="eb-total">R$ 19</strong></p>
+              <p class="mp-form-erro" id="pg-erro" role="alert" hidden></p>
+              <button type="submit" class="mp-botao mp-form-enviar" id="pg-enviar">Ir para o pagamento</button>
+              <p class="mp-form-nota">Pagamento processado pelo Asaas. Download liberado assim que o pagamento cair. <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p>
+            </form>
+          </section>
+
+          <section id="pg-pix" hidden>
+            <h2 class="mp-h2 mp-form-titulo">Pague com Pix.</h2>
+            <p class="mp-lide"><strong class="pg-valor">R$ 19</strong>. Aponte a câmera do aplicativo do banco para o código, ou copie e cole.</p>
+            <div class="mp-pix">
+              <img id="pg-qrcode" alt="Código QR do Pix" width="220" height="220" hidden />
+              <label class="mp-campo"><span>Pix copia e cola</span><textarea id="pg-copia-cola" rows="4" readonly></textarea></label>
+              <button type="button" class="mp-botao mp-form-enviar" id="pg-copiar">Copiar o código</button>
+            </div>
+          </section>
+
+          <section id="pg-cartao" hidden>
+            <h2 class="mp-h2 mp-form-titulo">Pague com cartão.</h2>
+            <p class="mp-lide"><strong class="pg-valor">R$ 19</strong>. O pagamento abre na página segura do Asaas. Depois, volte pra cá: esta tela se atualiza sozinha.</p>
+            <p class="mp-pix"><a class="mp-botao mp-form-enviar" id="pg-link-cartao" href="#" target="_blank" rel="noopener">Abrir o pagamento</a></p>
+          </section>
+
+          <div id="pg-espera" hidden>
+            <p class="mp-form-andamento" id="pg-status" role="status" aria-live="polite">Aguardando o pagamento…</p>
+            <div class="mp-enviado-acoes">
+              <button type="button" class="mp-botao mp-botao-contorno" id="pg-ja-paguei">Já paguei</button>
+              <button type="button" class="mp-elo mp-botao-texto" id="pg-trocar">Trocar a forma de pagamento</button>
+            </div>
+          </div>
+
+          <section id="pg-pago" hidden tabindex="-1">
+            <h2 class="mp-h2 mp-form-titulo">Pagamento confirmado.</h2>
+            <p class="mp-lide">Baixe seus arquivos. Guarde este endereço: ele abre os downloads de novo quando você quiser.</p>
+            <ul class="eb-downloads" id="eb-downloads"></ul>
+            <div class="eb-oferta">
+              <h3>Quer a arte do teu bar pronta também?</h3>
+              <p>Me manda no WhatsApp o logo e a promoção da semana. Eu devolvo a arte pronta, com a cara da tua casa, de graça.</p>
+              <a class="mp-botao" href="https://wa.me/5565981382139?text=Oi%20Kadu!%20Comprei%20o%20ebook%20e%20quero%20ver%20a%20arte%20do%20meu%20bar" target="_blank" rel="noopener">Quero a arte grátis</a>
+            </div>
+          </section>
+
+          <section id="pg-fora" hidden>
+            <h2 class="mp-h2 mp-form-titulo" id="pg-fora-titulo">A venda está pausada.</h2>
+            <p class="mp-lide" id="pg-fora-texto">Me chama no WhatsApp que eu te mando o ebook.</p>
+            <div class="mp-enviado-acoes">
+              <a class="mp-botao" href="https://wa.me/5565981382139?text=Oi%20Kadu!%20Quero%20o%20ebook%20Muse%20no%20Balc%C3%A3o" target="_blank" rel="noopener">Chamar no WhatsApp</a>
+              <button type="button" class="mp-elo mp-botao-texto" id="pg-de-novo" hidden>Gerar outra cobrança</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mp-rodape">
+      <div class="mp-caixa mp-rodape-dentro">
+        <div>
+          <a class="mp-rodape-marca" href="/"><img src="/img/chama-brasa-food.png" alt="" aria-hidden="true" width="16" height="22" /> Brasa Food</a>
+          <p class="mp-rodape-id">Kadu Meoli, Cuiabá / MT<br /><a href="https://wa.me/5565981382139">(65) 98138-2139</a></p>
+        </div>
+        <nav class="mp-rodape-elos" aria-label="Rodapé">
+          <a href="/marca">Marca Pronta</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/termos">Termos</a>
+        </nav>
+      </div>
+      <p class="mp-rodape-aviso">Muse é marca da Meta. Este ebook é independente e não tem vínculo com a Meta.</p>
+    </footer>
+
+    <script type="module" src="/js/ebook.js"></script>
+  </body>
+</html>
