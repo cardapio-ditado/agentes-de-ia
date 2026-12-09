@@ -66,7 +66,7 @@ function aviso(pagina) {
   return site ? { pagina, origem: de, site } : { pagina, origem: de };
 }
 
-/** `pagina`: "marca", "pagar" ou "briefing". Nunca lança: contador não pode atrapalhar a página. */
+/** `pagina`: "marca", "arte" (clique no botão da arte grátis), "pagar" ou "briefing". Nunca lança: contador não pode atrapalhar a página. */
 export function contarVisita(pagina) {
   try {
     const chave = `marca-pronta:visita:${pagina}`;

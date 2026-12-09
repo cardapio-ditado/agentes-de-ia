@@ -29,6 +29,7 @@ test("o funil separa hoje dos sete dias e soma as origens da página de venda", 
     { dia: "2026-12-08", pagina: "marca", origem: "direct", total: 7 },
     { dia: "2026-12-08", pagina: "marca", origem: "instagram", total: 3 },
     { dia: "2026-12-08", pagina: "pagar", origem: "direct", total: 2 },
+    { dia: "2026-12-08", pagina: "arte", origem: "outro", total: 1 },
     { dia: "2026-12-05", pagina: "marca", origem: "instagram", total: 10 },
     { dia: "2026-12-01", pagina: "marca", origem: "direct", total: 99 }, // fora dos sete dias
   ];
@@ -40,8 +41,8 @@ test("o funil separa hoje dos sete dias e soma as origens da página de venda", 
   ];
   const briefings = [{ criado_em: "2026-12-08T19:00:00Z" }, { criado_em: "2026-12-03T12:00:00Z" }];
   const funil = resumoDoFunil(visitas, pedidos, briefings, "2026-12-08");
-  assert.deepEqual(funil.hoje, { pagina: 10, pagamento: 2, cobrancas: 3, pagos: 1, formularios: 1 });
-  assert.deepEqual(funil.semana, { pagina: 20, pagamento: 2, cobrancas: 4, pagos: 2, formularios: 2 });
+  assert.deepEqual(funil.hoje, { pagina: 10, arte: 1, pagamento: 2, cobrancas: 3, pagos: 1, formularios: 1 });
+  assert.deepEqual(funil.semana, { pagina: 20, arte: 1, pagamento: 2, cobrancas: 4, pagos: 2, formularios: 2 });
   assert.deepEqual(funil.origens, [
     { origem: "instagram", total: 13 },
     { origem: "direct", total: 7 },

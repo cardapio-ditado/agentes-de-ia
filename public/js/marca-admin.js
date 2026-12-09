@@ -256,6 +256,7 @@ function desenharPagamentos(painel) {
 // ============================================================
 const ETAPAS_DO_FUNIL = [
   ["pagina", "Entraram na página"],
+  ["arte", "Pediram a arte grátis"],
   ["pagamento", "Abriram o pagamento"],
   ["cobrancas", "Geraram cobrança"],
   ["pagos", "Pagaram"],

@@ -15,7 +15,7 @@ import { db } from "./supabase.js";
  * O contador nunca atrapalha a página: qualquer falha aqui é engolida.
  */
 
-export const PAGINAS = ["marca", "pagar", "briefing"] as const;
+export const PAGINAS = ["marca", "arte", "pagar", "briefing"] as const;
 export const ORIGENS = ["direct", "instagram", "facebook", "whatsapp", "busca", "direto", "outro"] as const;
 export type Pagina = (typeof PAGINAS)[number];
 export type Origem = (typeof ORIGENS)[number];
@@ -75,6 +75,7 @@ export interface LinhaDeVisita {
 
 interface Etapas {
   pagina: number;
+  arte: number;
   pagamento: number;
   cobrancas: number;
   pagos: number;
@@ -105,6 +106,7 @@ export function resumoDoFunil(
     const doPeriodo = pedidos.filter((p) => dentro(hojeNaAgenda(new Date(p.criado_em))));
     return {
       pagina: soma("marca"),
+      arte: soma("arte"),
       pagamento: soma("pagar"),
       cobrancas: doPeriodo.length,
       pagos: doPeriodo.filter((p) => p.status === "pago").length,
