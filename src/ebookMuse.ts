@@ -123,7 +123,7 @@ interface LinhaDoPedido {
   nome: string;
   itens: Item["id"][];
   valor: number;
-  forma: "pix" | "cartao";
+  forma: "pix" | "cartao" | "presente";
   status: "pendente" | "pago" | "cancelado" | "estornado";
   cobranca_id: string | null;
   pix_copia_cola: string | null;

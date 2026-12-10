@@ -91,7 +91,11 @@ function desenhar(pedido) {
         return li;
       }),
     );
-    if (!EM_TESTE) eventoDaMeta("Purchase", { value: pedido.valor, currency: "BRL", content_name: "Muse no Balcão" }, `compra-${token.slice(0, 16)}`);
+    if (pedido.forma === "presente") {
+      telas.pago.querySelector("h2").textContent = "Um presente pra você.";
+      telas.pago.querySelector(".mp-lide").textContent = "O Kadu te deu o ebook Muse no Balcão com todos os extras. Baixe os arquivos e guarde este endereço: ele abre os downloads de novo quando você quiser.";
+    }
+    if (!EM_TESTE && pedido.forma !== "presente" && pedido.valor > 0) eventoDaMeta("Purchase", { value: pedido.valor, currency: "BRL", content_name: "Muse no Balcão" }, `compra-${token.slice(0, 16)}`);
     const jaEstava = !telas.pago.hidden;
     mostrar("pago");
     if (!jaEstava) telas.pago.focus();
