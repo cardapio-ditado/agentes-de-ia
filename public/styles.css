@@ -6437,3 +6437,135 @@ button.chk-dia:focus-visible { outline: 2px solid var(--foco); outline-offset: 2
 .chk-ruins li { display: grid; grid-template-columns: 10px auto minmax(0, 1fr); align-items: center; gap: 4px 10px; }
 .chk-ruins .muted { grid-column: 3; }
 .chk-cartao h3, .chk-historico h3 { margin: 0; }
+
+/* ---------- 22. Identidade das páginas de vendas ----------
+   O painel com a mesma cara de /marca e /ebook: creme, verde-oliva e
+   terracota; Fraunces nos títulos, Archivo no texto e a Archivo Display
+   inclinada só no letreiro. Os arquivos de fonte são os mesmos das
+   páginas de vendas (/fonts), servidos daqui, sem o Google Fonts.
+
+   O verde é a ação (botão em pílula, como "Comprar agora"); a terracota é o
+   destaque (aba ativa, foco, sublinhado). Os pares de texto e fundo passam
+   na WCAG AA: src/designTokens.test.ts confere este bloco também. */
+@font-face { font-family: "Archivo Display"; src: url("/fonts/archivo-display-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url("/fonts/archivo-texto.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/fonts/fraunces-titulo.woff2") format("woff2"); font-weight: 400 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/fonts/fraunces-titulo-italic.woff2") format("woff2"); font-weight: 400 600; font-style: italic; font-display: swap; }
+
+/* identidade-vendas:inicio */
+:root[data-visual="novo"] {
+  --fonte-ui: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fonte-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --fonte-titulo: "Fraunces", Georgia, "Times New Roman", serif;
+  --fonte-letreiro: "Archivo Display", "Arial Narrow", Arial, sans-serif;
+}
+:root[data-visual="novo"]:not([data-tema="escuro"]) {
+  --fundo: #f7ece0; --superficie: #fffaf3; --superficie-2: #efe1cf;
+  --borda: #e3d3bd; --borda-forte: #d6c3a8; --borda-controle: #857a64;
+  --texto: #2a321b; --texto-2: #555d40; --texto-3: #5f6548; --texto-suave: #5f6548;
+  --marca: #df5f2c; --marca-forte: #a8411a; --marca-suave: #f8dccb; --marca-borda: #efb293;
+  --verde-marca: #3f4a28; --verde-marca-suave: #e6e4cc;
+  --cta: #3f4a28; --cta-hover: #2a321b; --cta-texto: #f7ece0; --foco: #c4501f;
+  --ok: #2f6236; --ok-suave: #e2ecd9; --alerta: #7a4b00; --alerta-suave: #fbebc8;
+  --perigo: #a3301f; --perigo-suave: #fbe0da; --info: #3f4a28; --info-suave: #e6e4cc;
+  --linha-realce: rgba(63, 74, 40, 0.05); --cabecalho-tabela: rgba(63, 74, 40, 0.04);
+  --sombra: 0 6px 24px rgba(63, 50, 25, 0.08); --sombra-1: 0 1px 2px rgba(63, 50, 25, 0.06);
+  --contorno: 0 6px 24px rgba(63, 50, 25, 0.08); --contorno-hover: 0 8px 28px rgba(63, 50, 25, 0.13);
+  --contorno-controle: inset 0 0 0 1px #d6c3a8;
+  --grafico-linha: #df5f2c; --grafico-pos: #3f4a28;
+}
+/* identidade-vendas:fim */
+:root[data-visual="novo"]:not([data-tema="escuro"]) ::selection { background: #f3c3a8; color: #2a321b; }
+
+/* Fundo liso, como as páginas: o creme sozinho, sem as manchas de cor. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app { background: var(--fundo); }
+
+/* Títulos: a serifada em verde, peso médio, como o "h2" das páginas. */
+/* A Fraunces das páginas é o corte de título: abaixo de uns 22 px ela aperta.
+   Por isso fica no título da página (grande); h2 e h3 vão na Archivo, forte. */
+:root[data-visual="novo"] .app :is(h2, h3, .assistente h2) { font-family: var(--fonte-ui); font-weight: 700; letter-spacing: -0.012em; }
+:root[data-visual="novo"] .app h1 { font-family: var(--fonte-titulo); font-weight: 500; letter-spacing: -0.022em; font-variant-numeric: lining-nums; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app :is(h1, h2, h3) { color: var(--verde-marca); }
+:root[data-visual="novo"] .app .pagina-cabecalho h1 { font-size: clamp(28px, 3.4vw, 38px); font-weight: 500; letter-spacing: -0.022em; line-height: 1.05; }
+:root[data-visual="novo"] .app .indicador-valor { font-family: var(--fonte-ui); font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+/* O nome na lateral: o letreiro inclinado das páginas, com "Food" em terracota. */
+:root[data-visual="novo"] .app .wordmark { font-family: var(--fonte-letreiro); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 19px; letter-spacing: -0.005em; line-height: 0.95; }
+:root[data-visual="novo"] .app .wordmark span { font-family: inherit; font-size: inherit; letter-spacing: inherit; color: var(--marca); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .wordmark { color: var(--verde-marca); }
+
+/* Menu: o item aberto em verde claro, com o texto verde. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .lateral { background: rgba(255, 250, 243, 0.78); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .nav-item { color: #48502f; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .nav-item:hover { background: rgba(63, 74, 40, 0.07); color: var(--texto); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .nav-item[aria-current="page"] { background: var(--verde-marca-suave); color: var(--verde-marca); font-weight: 600; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .nav-item[aria-current="page"] svg { color: var(--verde-marca); }
+
+/* Abas: a ativa sublinhada em terracota, como os links das páginas. */
+:root[data-visual="novo"] .app .abas .aba { border-radius: 0; }
+:root[data-visual="novo"] .app .aba-ativa,
+:root[data-visual="novo"] .app .aba-ativa:hover { border-bottom: 2px solid var(--marca); background: none; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .aba-ativa { color: var(--verde-marca); }
+
+/* Botões em pílula: o principal em verde com texto creme; o secundário com contorno verde. */
+:root[data-visual="novo"] .app .btn { font-weight: 600; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .btn:not(.btn-primario):not(.btn-perigo):not(.btn-fantasma):not(.btn-voltar) { background: var(--superficie); color: var(--verde-marca); box-shadow: inset 0 0 0 1.5px rgba(63, 74, 40, 0.35); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .btn:not(.btn-primario):not(.btn-perigo):not(.btn-fantasma):not(.btn-voltar):hover { box-shadow: inset 0 0 0 1.5px var(--verde-marca); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .btn.btn-primario { background: var(--cta); color: var(--cta-texto); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .btn.btn-primario:hover { background: var(--cta-hover); }
+
+/* O número de pendências do menu: terracota, que é o que chama o olho. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .nav-contador:not(.nav-contador-leve) { background: var(--marca-forte); color: #fffaf3; }
+
+/* Etiqueta neutra e cabeçalho de tabela no tom das páginas. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app thead th { color: var(--texto-2); }
+
+/* O que ainda estava no verde e no laranja antigos. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .balao-assistant { background: var(--verde-marca); color: #f7ece0; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .balao-assistant .balao-meta { color: #dcd9bd; }
+@media (max-width: 820px) {
+  :root[data-visual="novo"]:not([data-tema="escuro"]) .app .barra-movel { background: rgba(255, 250, 243, 0.82); }
+  :root[data-visual="novo"]:not([data-tema="escuro"]) .app .barra-item[aria-current="page"] { background: var(--verde-marca-suave); color: var(--verde-marca); }
+}
+
+/* O menu redefine as cores dentro de si: no mesmo tom das páginas de vendas. */
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .lateral {
+  --texto: #2a321b; --texto-2: #555d40; --texto-3: #5f6548; --texto-suave: #5f6548;
+  --superficie-2: rgba(63, 74, 40, 0.07); --borda: #e3d3bd; --borda-forte: #d6c3a8; --foco: #c4501f;
+}
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .lateral .wordmark { color: var(--verde-marca); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .lateral .btn-icone { color: #555d40; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .lateral .nav-grupo { color: #5f6548; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .app .etiqueta { color: #2a321b; }
+
+/* Login e colmeia: creme liso, cartão branco-creme, botão verde em pílula. */
+:root[data-visual="novo"] .capa-tagline { font-family: var(--fonte-titulo); font-style: italic; font-weight: 500; }
+:root[data-visual="novo"] :is(.hub-titulo, .hex-wordmark) { font-family: var(--fonte-titulo); font-weight: 500; }
+:root[data-visual="novo"] :is(.hex-nome, .hub-cartao-nome) { font-family: var(--fonte-ui); font-weight: 700; letter-spacing: -0.01em; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) :is(#tela-acesso, #tela-hub) { background: #f7ece0; color: #2a321b; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .capa-tagline { color: #3f4a28; font-size: clamp(20px, 2.4vw, 26px); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .capa-rodape { color: #5f6548; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .capa-rotulo { color: #a8411a; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso { background: #fffaf3; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 12px 40px rgba(63, 50, 25, 0.1), inset 0 0 0 1px #e3d3bd; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso label { color: #2a321b; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso input:not([type="checkbox"]) { background: #ffffff; color: #2a321b; box-shadow: inset 0 0 0 1px #857a64; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso input::placeholder { color: #857a64; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso input:focus { outline-color: #c4501f; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .cartao-acesso input[type="checkbox"] { accent-color: #3f4a28; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) :is(.acesso-nota, .acesso-lembrar, .acesso-lembrar small, .acesso-links, .acesso-links a, .acesso-links button) { color: #555d40; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .btn-fogo { background: #3f4a28; color: #f7ece0; font-family: var(--fonte-ui); font-weight: 600; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .btn-fogo:hover { background: #2a321b; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hub-org { color: #555d40; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hub-titulo { color: #3f4a28; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .btn-hub-sair { background: #fffaf3; color: #3f4a28; box-shadow: inset 0 0 0 1.5px rgba(63, 74, 40, 0.35); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .btn-hub-sair:hover { background: #fffaf3; box-shadow: inset 0 0 0 1.5px #3f4a28; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .celula { background: #e3d3bd; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .celula::before { background: #fffaf3; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-modulo { color: #2a321b; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-modulo:hover:not(.hex-apagado),
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-modulo:focus-visible:not(.hex-apagado) { background: #3f4a28; filter: drop-shadow(0 14px 22px rgba(63, 74, 40, 0.22)); }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-icone { background: #df5f2c; color: #ffffff; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-etiqueta { border-color: #d6c3a8; color: #555d40; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-etiqueta-ativa { background: #e6e4cc; color: #3f4a28; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-apagado { color: #857a64; }
+:root[data-visual="novo"]:not([data-tema="escuro"]) .hex-apagado .hex-icone { background: #efe1cf; color: #857a64; }

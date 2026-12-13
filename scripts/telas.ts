@@ -231,7 +231,7 @@ function servir(tela: Tela, porta: number) {
  */
 function montarHtml(tela: Tela): string {
   return `<!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-visual="novo" data-tema="claro">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

@@ -151,3 +151,34 @@ test("o CSS do painel diz o mesmo que o kit de marca", () => {
     }
   }
 });
+
+/**
+ * O painel no ar usa o visual novo, e no tema claro quem vale é o bloco
+ * "identidade-vendas" (a cara de /marca e /ebook), que vem depois do kit.
+ * Os mesmos pares de texto e fundo precisam passar ali também.
+ */
+test("identidade das páginas de vendas no painel: contraste WCAG 2.2 AA", () => {
+  const inicio = css.indexOf("/* identidade-vendas:inicio */");
+  const fim = css.indexOf("/* identidade-vendas:fim */");
+  assert.ok(inicio > 0 && fim > inicio, "bloco identidade-vendas não encontrado em public/styles.css");
+  const bloco = css.slice(inicio, fim);
+  const v = new Map([...bloco.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
+  const pares: [string, string, number][] = [
+    ["--texto", "--fundo", 4.5], ["--texto", "--superficie", 4.5], ["--texto", "--superficie-2", 4.5],
+    ["--texto-2", "--fundo", 4.5], ["--texto-2", "--superficie", 4.5], ["--texto-2", "--superficie-2", 4.5],
+    ["--texto-3", "--superficie", 4.5], ["--texto-3", "--fundo", 4.5],
+    ["--marca-forte", "--fundo", 4.5], ["--marca-forte", "--marca-suave", 4.5],
+    ["--cta-texto", "--cta", 4.5], ["--cta-texto", "--cta-hover", 4.5],
+    ["--borda-controle", "--fundo", 3], ["--borda-controle", "--superficie", 3],
+    ["--ok", "--ok-suave", 4.5], ["--alerta", "--alerta-suave", 4.5], ["--perigo", "--perigo-suave", 4.5], ["--info", "--info-suave", 4.5],
+    ["--ok", "--superficie", 4.5], ["--alerta", "--superficie", 4.5], ["--perigo", "--superficie", 4.5],
+    ["--verde-marca", "--verde-marca-suave", 4.5], ["--verde-marca", "--fundo", 4.5],
+  ];
+  for (const [frente, fundo, minimo] of pares) {
+    const a = v.get(frente);
+    const b = v.get(fundo);
+    assert.ok(a && b, `${frente} ou ${fundo} sem cor no bloco identidade-vendas`);
+    const r = contraste(a, b);
+    assert.ok(r >= minimo, `${frente} sobre ${fundo}: ${r.toFixed(2)}:1, pede ${minimo}:1`);
+  }
+});

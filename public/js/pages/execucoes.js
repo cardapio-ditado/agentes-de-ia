@@ -261,7 +261,8 @@ export async function execucoes(raiz, ctx) {
     );
     limpar(lista);
 
-    if (!painel || painel.checklists.length === 0) {
+    // Resposta fora do formato (ou vazia) vira a tela vazia, e não um erro que apaga a lista.
+    if (!painel || !Array.isArray(painel.checklists) || painel.checklists.length === 0) {
       lista.append(
         vazio(
           "Nenhum checklist ainda",
