@@ -184,7 +184,28 @@ async function abrirDados() {
   mostrar("dados");
 }
 
-form.addEventListener("change", atualizarTotal);
+form.addEventListener("change", () => {
+  atualizarTotal();
+  rotularEnviar();
+});
+
+// Duas etapas: primeiro nome e e-mail; o CPF vem depois, perto do botão.
+const etapaDoc = document.getElementById("eb-etapa-doc");
+function rotularEnviar() {
+  if (etapaDoc.hidden) enviar.textContent = "Ir para o pagamento";
+  else enviar.textContent = form.elements.forma.value === "cartao" ? "Ir para o cartão" : "Gerar o Pix";
+}
+
+// CPF e CNPJ com pontuação enquanto digita. Com letra (CNPJ alfanumérico) fica como está.
+form.elements.documento.addEventListener("input", (evento) => {
+  const campo = evento.currentTarget;
+  if (/[a-z]/i.test(campo.value)) return;
+  const d = campo.value.replace(/\D/g, "").slice(0, 14);
+  campo.value =
+    d.length <= 11
+      ? d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2")
+      : d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+});
 const mostrarErro = (texto, campo) => {
   erro.textContent = texto;
   erro.hidden = false;
@@ -206,6 +227,13 @@ form.addEventListener("submit", async (evento) => {
   }
   if (String(dados.nome ?? "").trim().length < 3) return mostrarErro("Falta o seu nome completo.", form.elements.nome);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(dados.email ?? "").trim())) return mostrarErro("Confira o e-mail.", form.elements.email);
+  // Etapa 1 (nome e e-mail) feita: agora aparece o documento, junto do botão.
+  if (etapaDoc.hidden) {
+    etapaDoc.hidden = false;
+    rotularEnviar();
+    form.elements.documento.focus();
+    return;
+  }
   if (String(dados.documento ?? "").replace(/[^0-9a-z]/gi, "").length < 11) return mostrarErro("Falta o CPF ou CNPJ.", form.elements.documento);
 
   enviar.disabled = true;
@@ -224,7 +252,7 @@ form.addEventListener("submit", async (evento) => {
     mostrarErro(e.message);
   } finally {
     enviar.disabled = false;
-    enviar.textContent = "Ir para o pagamento";
+    rotularEnviar();
   }
 });
 

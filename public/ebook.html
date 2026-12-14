@@ -97,12 +97,6 @@
                   <input type="email" name="email" required maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" />
                   <small>Se você perder o link do pedido, é por ele que eu te acho e reenvio.</small>
                 </label>
-                <label class="mp-campo">
-                  <span>CPF ou CNPJ</span>
-                  <input type="text" name="documento" required maxlength="20" autocomplete="off" />
-                  <small>O Asaas exige o documento para emitir a cobrança. Ele não fica guardado no site.</small>
-                </label>
-                <label class="mp-campo"><span>WhatsApp (se quiser)</span><input type="tel" name="whatsapp" maxlength="20" autocomplete="tel" inputmode="tel" /></label>
               </fieldset>
               <fieldset class="mp-grupo">
                 <legend>Como você quer pagar</legend>
@@ -110,6 +104,16 @@
                   <label class="mp-opcao"><input type="radio" name="forma" value="pix" checked /><span>Pix</span></label>
                   <label class="mp-opcao"><input type="radio" name="forma" value="cartao" /><span>Cartão de crédito</span></label>
                 </div>
+              </fieldset>
+              <!-- Etapa 2: o documento só aparece depois do primeiro "Ir para o pagamento".
+                   Quem já começou a compra desiste menos num campo de CPF. -->
+              <fieldset class="mp-grupo" id="eb-etapa-doc" hidden>
+                <legend>Pra gerar o pagamento</legend>
+                <label class="mp-campo">
+                  <span>CPF ou CNPJ</span>
+                  <input type="text" name="documento" maxlength="18" autocomplete="off" />
+                  <small>Só pra gerar a cobrança no seu nome. Não fica guardado no site e não é usado pra mais nada.</small>
+                </label>
               </fieldset>
               <input type="text" name="site" tabindex="-1" autocomplete="off" class="mp-armadilha" aria-hidden="true" />
               <p class="eb-total">Total: <strong id="eb-total">R$ 19</strong></p>
