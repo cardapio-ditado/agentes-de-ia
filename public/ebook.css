@@ -31,3 +31,12 @@
 .eb-copiar-link { margin: 0 0 1.2rem; white-space: normal; }
 .eb-perdi { margin-top: 1.2rem; text-align: center; }
 .eb-perdi a { color: #3f4a28; font-weight: 600; }
+
+/* Amostra grátis: um pedido de verdade, pronto pra copiar. */
+.eb-amostra { background: #fffaf3; }
+.eb-amostra-lide { margin-top: 0.8rem; }
+.eb-amostra-lide, .eb-amostra-mais { max-width: 40rem; line-height: 1.55; color: #3a3f2b; }
+.eb-pedido { max-width: 40rem; margin: 1.4rem 0; padding: 1.3rem 1.3rem 1.2rem; border-radius: 14px; background: #f7ece0; box-shadow: inset 0 0 0 1.5px #e3d3bd; }
+.eb-pedido-rotulo { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 600; color: #b3511f; }
+.eb-pedido-texto { margin: 0 0 1rem; font-size: 1.02rem; line-height: 1.55; color: #2a321b; }
+.eb-amostra-mais { margin-bottom: 1.4rem; }

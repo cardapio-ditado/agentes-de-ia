@@ -12,6 +12,33 @@ import { eventoDaMeta } from "./meta-pixel.js";
 const BASE = "/v1/ebook";
 contarVisita("ebook");
 
+// Funil: onde a pessoa para. Cada etapa conta uma vez por visita.
+const secaoCompra = document.getElementById("comprar");
+if ("IntersectionObserver" in window && secaoCompra) {
+  const olho = new IntersectionObserver((itens) => {
+    if (itens.some((i) => i.isIntersecting)) {
+      contarVisita("ebook-form");
+      olho.disconnect();
+    }
+  }, { threshold: 0.25 });
+  olho.observe(secaoCompra);
+}
+document.getElementById("eb-copiar-pedido")?.addEventListener("click", async (evento) => {
+  const botao = evento.currentTarget;
+  const texto = document.getElementById("eb-pedido-texto").textContent;
+  try {
+    await navigator.clipboard.writeText(texto);
+    botao.textContent = "Copiado. Agora cola no Muse";
+  } catch {
+    const faixa = document.createRange();
+    faixa.selectNodeContents(document.getElementById("eb-pedido-texto"));
+    getSelection().removeAllRanges();
+    getSelection().addRange(faixa);
+    botao.textContent = "Texto selecionado: copia e cola no Muse";
+  }
+  contarVisita("ebook-amostra");
+});
+
 const OLHAR_A_CADA_MS = 5_000;
 const CONFERIR_A_CADA = 6;
 const DESCRICAO = {
@@ -229,6 +256,7 @@ form.addEventListener("submit", async (evento) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(dados.email ?? "").trim())) return mostrarErro("Confira o e-mail.", form.elements.email);
   // Etapa 1 (nome e e-mail) feita: agora aparece o documento, junto do botão.
   if (etapaDoc.hidden) {
+    contarVisita("ebook-dados");
     etapaDoc.hidden = false;
     rotularEnviar();
     form.elements.documento.focus();
@@ -236,6 +264,7 @@ form.addEventListener("submit", async (evento) => {
   }
   if (String(dados.documento ?? "").replace(/[^0-9a-z]/gi, "").length < 11) return mostrarErro("Falta o CPF ou CNPJ.", form.elements.documento);
 
+  contarVisita("ebook-cpf");
   enviar.disabled = true;
   enviar.textContent = "Gerando a cobrança…";
   try {

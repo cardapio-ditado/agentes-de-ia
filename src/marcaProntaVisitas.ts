@@ -15,7 +15,9 @@ import { db } from "./supabase.js";
  * O contador nunca atrapalha a página: qualquer falha aqui é engolida.
  */
 
-export const PAGINAS = ["marca", "arte", "pagar", "briefing", "ebook"] as const;
+// ebook-form: viu a área de compra; ebook-amostra: copiou o pedido grátis;
+// ebook-dados: passou do nome e e-mail; ebook-cpf: tentou gerar a cobrança.
+export const PAGINAS = ["marca", "arte", "pagar", "briefing", "ebook", "ebook-form", "ebook-amostra", "ebook-dados", "ebook-cpf"] as const;
 export const ORIGENS = ["direct", "instagram", "facebook", "whatsapp", "busca", "direto", "outro"] as const;
 export type Pagina = (typeof PAGINAS)[number];
 export type Origem = (typeof ORIGENS)[number];
