@@ -367,6 +367,46 @@ const MONTAR: Record<Cadastro, (c: Record<string, unknown>) => Record<string, un
 };
 export const ehCadastro = (s: string): s is Cadastro => s in TABELA_DO_CADASTRO;
 
+/**
+ * A natureza de uma receita: VENDA ou OUTRA (patrocínio, rendimento). Hoje
+ * sai do nome da categoria de cima ("Vendas…"): não há coluna para isso no
+ * banco. Por isso renomear muda a natureza — e o salvar exige confirmação
+ * quando isso acontece (lote C: coluna própria, ver docs/financeiro-lote-a.md).
+ */
+export function naturezaDaReceita(nomeDoTopo: string | null | undefined): "vendas" | "outras" {
+  const t = String(nomeDoTopo ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return t.startsWith("venda") ? "vendas" : "outras";
+}
+
+/** A natureza que a categoria tem (ou teria) pelo nome dela e pelo do pai. */
+async function naturezaDaCategoria(venueId: string, nome: string, paiId: string | null): Promise<"vendas" | "outras"> {
+  if (!paiId) return naturezaDaReceita(nome);
+  const { data } = await cliente().from("fin_categorias").select("nome").eq("venue_id", venueId).eq("id", paiId).maybeSingle();
+  return naturezaDaReceita(data?.nome ?? null);
+}
+
+/**
+ * Renomear ou mover uma categoria de receita não pode mudar, calado, se ela
+ * conta como venda: "Vendas" virando "Faturamento" tirava as vendas da base
+ * dos percentuais; "Outras receitas" virando "Vendas extras" punha o
+ * patrocínio nela. Mudou a natureza sem `confirmar_natureza`: 409 com a frase.
+ */
+async function conferirNaturezaDaReceita(params: { venueId: string; id?: string | null; campos: Record<string, unknown> }, linha: Record<string, unknown>) {
+  if (!params.id || linha.tipo !== "receita" || params.campos.confirmar_natureza === true) return;
+  const { data: atual } = await cliente().from("fin_categorias").select("nome, pai_id, tipo").eq("venue_id", params.venueId).eq("id", params.id).maybeSingle();
+  if (!atual || atual.tipo !== "receita") return;
+  const antes = await naturezaDaCategoria(params.venueId, atual.nome, atual.pai_id);
+  const depois = await naturezaDaCategoria(params.venueId, String(linha.nome), (linha.pai_id as string | null) ?? null);
+  if (antes === depois) return;
+  const filhas = !atual.pai_id ? " (e as subcategorias dela)" : "";
+  throw new ErroDoFinanceiro(
+    409,
+    depois === "vendas"
+      ? `Com esse nome, "${linha.nome}"${filhas} passa a contar como VENDA: entra na base dos percentuais e na comparação com as vendas registradas. Confirme para salvar.`
+      : `Com esse nome, "${linha.nome}"${filhas} deixa de contar como VENDA: sai da base dos percentuais e da comparação com as vendas registradas. Confirme para salvar.`,
+  );
+}
+
 export async function salvarCadastro(params: { venueId: string; qual: Cadastro; id?: string | null; campos: Record<string, unknown>; timezone?: string }) {
   const linha = MONTAR[params.qual](params.campos);
   const tabela = TABELA_DO_CADASTRO[params.qual];
@@ -380,6 +420,7 @@ export async function salvarCadastro(params: { venueId: string; qual: Cadastro; 
     linha.tipo = pai.tipo;
     linha.grupo = pai.grupo;
   }
+  if (params.qual === "categorias") await conferirNaturezaDaReceita(params, linha);
   const consulta = params.id
     ? cliente().from(tabela).update(linha).eq("venue_id", params.venueId).eq("id", params.id)
     : cliente().from(tabela).insert({ venue_id: params.venueId, ...linha });

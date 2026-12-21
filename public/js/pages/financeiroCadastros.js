@@ -1,4 +1,4 @@
-import { del, get, post, put } from "../api.js";
+import { ErroApi, del, get, post, put } from "../api.js";
 import { ICONES, acaoIcone, avisar, botaoVoltar, campoDeBusca, campoDeFormulario, comIcone, dinheiro, el, esqueleto, estadoDeErro, etiqueta, hojeNaCasa, indicador, preencher, tabelaDeDados, vazio } from "../ui.js";
 import { dataBr } from "../relatorio.js";
 import { comAvisoDeValor, nomeDaCategoria, primeiroValorInvalido, seletorDeCategoria } from "./financeiroConta.js";
@@ -277,7 +277,16 @@ function formCategoria(corpo, ctx, cad, c, voltar) {
     ]),
     el("div", { classe: "reserva-acoes" }, [
       botaoSalvar("Salvar", async () => {
-        await salvar(ctx, "categorias", c.id, { nome: nome.value, tipo: c.tipo, grupo: sub ? pai?.grupo : grupo.value, pai_id: c.pai_id ?? null, ...(c.id ? { ativo: c.ativo } : {}) });
+        const dados = { nome: nome.value, tipo: c.tipo, grupo: sub ? pai?.grupo : grupo.value, pai_id: c.pai_id ?? null, ...(c.id ? { ativo: c.ativo } : {}) };
+        try {
+          await salvar(ctx, "categorias", c.id, dados);
+        } catch (e) {
+          // O nome decide se a receita conta como venda: mudar isso pede
+          // confirmação, para não mexer calado nos indicadores.
+          if (!(e instanceof ErroApi && e.status === 409 && /contar como VENDA/.test(e.message))) throw e;
+          if (!confirm(e.message)) return;
+          await salvar(ctx, "categorias", c.id, { ...dados, confirmar_natureza: true });
+        }
         avisar("Salvo.", "ok");
         voltar();
       }),

@@ -4,6 +4,7 @@ import {
   ErroDoFinanceiro,
   conferirParcelas,
   dataDoSaldoAceita,
+  naturezaDaReceita,
   lerValor,
   montarCategoria,
   montarConta,
@@ -169,4 +170,12 @@ test("A.1 C3: saldo inicial novo não pode ter data futura; o gravado antes cont
   assert.equal(dataDoSaldoAceita("2026-12-23", "2026-12-20", null), false);
   assert.equal(dataDoSaldoAceita("2026-12-23", "2026-12-20", "2026-12-23"), true);
   assert.equal(dataDoSaldoAceita("2026-12-24", "2026-12-20", "2026-12-23"), false);
+});
+
+test("ajuste 4: a natureza da receita sai do nome da categoria de cima", () => {
+  assert.equal(naturezaDaReceita("Vendas"), "vendas");
+  assert.equal(naturezaDaReceita("Venda de eventos"), "vendas");
+  assert.equal(naturezaDaReceita("Faturamento"), "outras");
+  assert.equal(naturezaDaReceita("Outras receitas"), "outras");
+  assert.equal(naturezaDaReceita(null), "outras");
 });

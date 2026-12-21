@@ -1,6 +1,6 @@
 import { hojeNaCasa } from "./fuso.js";
 import { db, ehMigracaoPendente } from "./supabase.js";
-import { ErroDoFinanceiro, GRUPOS, type Grupo, somarDias, somarMeses } from "./financeiro.js";
+import { ErroDoFinanceiro, GRUPOS, type Grupo, naturezaDaReceita, somarDias, somarMeses } from "./financeiro.js";
 
 /**
  * Financeiro — Rodada 2: o fluxo de caixa e o painel.
@@ -370,7 +370,6 @@ export interface VendasExternas {
  */
 export type SituacaoDoResultado = "completo" | "incompleto" | "a_conferir" | "indisponivel";
 
-const sem = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export interface CategoriaDoResultado {
   id: string;
   nome: string;
@@ -417,7 +416,7 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
     const sinal = (grupo === "receita") === (l.tipo === "receber") ? 1 : -1;
     porGrupo.set(grupo, (porGrupo.get(grupo) ?? 0) + sinal * v);
     if (grupo === "receita" && l.tipo === "receber") {
-      const ehVenda = l.origem === "pdv" || (pai ? sem(pai.nome).startsWith("venda") : false);
+      const ehVenda = l.origem === "pdv" || (pai ? naturezaDaReceita(pai.nome) === "vendas" : false);
       if (ehVenda) receitaDeVendas += v;
       if (l.origem === "pdv") vendasVinculadas += v;
     }
