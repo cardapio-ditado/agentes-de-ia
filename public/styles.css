@@ -6621,3 +6621,4 @@ button.chk-dia:focus-visible { outline: 2px solid var(--foco); outline-offset: 2
   .faixa-aviso { grid-template-columns: auto minmax(0, 1fr); }
   .faixa-aviso > :is(.btn, .linha-campos) { grid-column: 1 / -1; justify-content: flex-start; }
 }
+.grafico .g-negativo-haste { stroke: var(--perigo); stroke-width: 1.5; stroke-dasharray: 2 3; }

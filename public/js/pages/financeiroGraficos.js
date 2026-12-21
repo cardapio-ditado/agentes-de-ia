@@ -58,8 +58,11 @@ function mostrarDica(raiz, dica, x, y, linhas) {
 }
 
 /**
- * Linha do saldo. `pontos` = [{ rotulo, valor, detalhe: [[texto, forte]] }].
+ * Linha do saldo. `pontos` = [{ rotulo, valor, menor?, detalhe: [[texto, forte]] }].
  * `marcaIndice` = a posição de "hoje" (linha vertical tracejada).
+ * `menor` (agrupado por semana ou mês): o pior saldo de DENTRO do período.
+ * Negativo, vira um ponto vermelho ligado à linha — o saldo do fim da semana
+ * pode estar no azul e a terça ter ficado no vermelho.
  */
 export function graficoDeSaldo(pontos, { largura = 720, altura = 240, marcaIndice = null, titulo = "Saldo" } = {}) {
   const m = { esq: 78, dir: 12, topo: 14, base: 28 };
@@ -67,7 +70,8 @@ export function graficoDeSaldo(pontos, { largura = 720, altura = 240, marcaIndic
   s.setAttribute("aria-label", `${titulo}: de ${reaisCurtos(pontos[0]?.valor ?? 0)} a ${reaisCurtos(pontos.at(-1)?.valor ?? 0)}`);
   if (!pontos.length) return raiz;
   const vals = pontos.map((p) => p.valor);
-  const { lo, hi, ticks } = escala(Math.min(...vals), Math.max(...vals));
+  const menores = pontos.map((p) => (typeof p.menor === "number" && p.menor < 0 && p.menor < p.valor ? p.menor : null));
+  const { lo, hi, ticks } = escala(Math.min(...vals, ...menores.filter((v) => v !== null)), Math.max(...vals));
   const W = largura - m.esq - m.dir;
   const H = altura - m.topo - m.base;
   const x = (i) => m.esq + (pontos.length === 1 ? W / 2 : (i / (pontos.length - 1)) * W);
@@ -104,6 +108,11 @@ export function graficoDeSaldo(pontos, { largura = 720, altura = 240, marcaIndic
   for (const i of new Set([primeiroNeg, vals[piorI] < 0 ? piorI : -1])) {
     if (i >= 0) s.append(svg("circle", { cx: x(i), cy: y(pontos[i].valor), r: 4, class: "g-negativo" }));
   }
+  menores.forEach((v, i) => {
+    if (v === null) return;
+    s.append(svg("line", { x1: x(i), x2: x(i), y1: y(pontos[i].valor), y2: y(v), class: "g-negativo-haste" }));
+    s.append(svg("circle", { cx: x(i), cy: y(v), r: 4, class: "g-negativo" }));
+  });
 
   const guia = svg("line", { y1: m.topo, y2: m.topo + H, class: "g-guia", visibility: "hidden" });
   const ponto = svg("circle", { r: 5, class: "g-ponto", visibility: "hidden" });

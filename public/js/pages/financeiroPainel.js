@@ -113,7 +113,7 @@ export async function painelFinanceiro(raiz, ctx) {
       linhaDre("Receitas", r.receita, r.pct.receita, { forte: Boolean(r.outras_receitas) }),
       L.deducao.valor ? linhaDre(L.deducao.nome, L.deducao.valor, L.deducao.pct, { menos: true }) : null,
       linhaDre("Receita líquida", r.receita_liquida, r.pct.receita_liquida, { forte: true }),
-      linhaDre("Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct, { menos: true }),
+      linhaDre("Compras de mercadoria", L.cmv.valor, L.cmv.pct, { menos: true }),
       linhaDre("Margem bruta", r.margem_bruta, null, { forte: true }),
       ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linhaDre(L[g].nome, L[g].valor, L[g].pct, { menos: true })),
       linhaDre("Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, { forte: true }),
@@ -156,16 +156,18 @@ export async function painelFinanceiro(raiz, ctx) {
         ]),
         el("div", { classe: "pilha" }, [
           el("section", { classe: "cartao pilha" }, [
-            el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Prime cost" }), conclusivo ? seloDoPrimeCost(r.pct.prime_cost) : null]),
+            el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Prime cost estimado" }), conclusivo ? seloDoPrimeCost(r.pct.prime_cost) : null]),
             el("div", { classe: "numero-grande", texto: conclusivo ? pctBr(r.pct.prime_cost) : "—" }),
             el("p", {
               classe: "muted",
               style: "margin:0",
               // Ainda não há consumo do estoque aqui: o custo de mercadoria é o
               // que foi COMPRADO no mês, e o rótulo diz isso.
-              texto: conclusivo
-                ? `Compras sobre vendas ${pctBr(r.pct.compras_sobre_vendas)} + pessoal ${pctBr(r.pct.pessoal)}. Em restaurante, até 60% é saudável. Atenção: é o que foi comprado no mês, não o consumo real — compra grande num mês e estoque parado distorcem a margem.`
-                : "Sem conclusão enquanto as vendas do mês estiverem a conferir.",
+              texto: !conclusivo
+                ? "Sem conclusão enquanto as vendas do mês estiverem a conferir."
+                : !r.indicadores_de_vendas
+                  ? "Indisponível: nenhuma venda identificada no mês."
+                  : `Estimativa: compras sobre vendas ${pctBr(r.pct.compras_sobre_vendas)} + pessoal ${pctBr(r.pct.pessoal)}. Não é o prime cost real, que usa o consumo da mercadoria apurado pelo estoque — compra grande num mês e estoque parado distorcem este número. Como referência, até 60% costuma ser saudável.`,
             }),
           ]),
           el("section", { classe: "cartao pilha" }, [
@@ -214,7 +216,7 @@ export async function painelFinanceiro(raiz, ctx) {
             m.vendas ? [`Vendas registradas: ${dinheiro(m.vendas)}`] : m.vendas === null ? ["Vendas registradas: indisponível"] : null,
             [`Despesas: ${dinheiro(m.despesas)}`],
             [m.resultado === null ? `Resultado: ${SITUACAO_CURTA[m.situacao] ?? "a conferir"}` : `Resultado: ${dinheiro(m.resultado)}`, true],
-            m.prime_cost !== null ? [`Prime cost: ${pctBr(m.prime_cost)}`] : null,
+            m.prime_cost !== null ? [`Prime cost estimado (compras + pessoal): ${pctBr(m.prime_cost)}`] : null,
           ].filter(Boolean),
         })),
         { largura: larguraUtil(caixaGrafico), titulo: "Resultado por mês" },
@@ -234,7 +236,7 @@ export async function painelFinanceiro(raiz, ctx) {
       periodo: `${dataBr(p.mes)} a ${dataBr(new Date(Date.UTC(Number(p.mes.slice(0, 4)), Number(p.mes.slice(5, 7)), 0)).toISOString().slice(0, 10))}`,
       selos: [
         { valor: valorOu(r.resultado_final), rotulo: conclusivo ? "resultado do mês" : "resultado: sem conclusão", ruim: r.resultado_final !== null && r.resultado_final < 0 },
-        { valor: pctBr(r.pct.prime_cost), rotulo: "prime cost", ruim: r.pct.prime_cost !== null && r.pct.prime_cost > 65 },
+        { valor: pctBr(r.pct.prime_cost), rotulo: "prime cost estimado", ruim: r.pct.prime_cost !== null && r.pct.prime_cost > 65 },
         { valor: dinheiro(p.saldo_hoje), rotulo: "saldo hoje", ruim: p.saldo_hoje < 0 },
         { valor: p.ponto_de_equilibrio_por_dia !== null ? dinheiro(p.ponto_de_equilibrio_por_dia) : "—", rotulo: "venda mínima por dia" },
       ],
@@ -247,7 +249,7 @@ export async function painelFinanceiro(raiz, ctx) {
             linha("Receitas", r.receita, r.pct.receita),
             linha(`(−) ${L.deducao.nome}`, L.deducao.valor, L.deducao.pct),
             linha("= Receita líquida", r.receita_liquida, r.pct.receita_liquida, true),
-            linha("(−) Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct),
+            linha("(−) Compras de mercadoria", L.cmv.valor, L.cmv.pct),
             linha("= Margem bruta", r.margem_bruta, null, true),
             ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linha(`(−) ${L[g].nome}`, L[g].valor, L[g].pct)),
             linha("= Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, true),
@@ -258,12 +260,12 @@ export async function painelFinanceiro(raiz, ctx) {
             r.aviso,
             r.aviso_dos_indicadores,
             conclusivo && r.base_dos_percentuais === "vendas" && r.outras_receitas > 0 ? `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas fora da base.` : null,
-            "Mercadoria = compras do mês, não o consumo real.",
+            "Mercadoria = compras do mês, não o consumo real. O prime cost aqui é uma ESTIMATIVA (compras + pessoal sobre as vendas), não o prime cost real, que usa o consumo apurado pelo estoque.",
           ].filter(Boolean).join(" "),
         },
         {
           titulo: "Últimos 6 meses",
-          colunas: [{ rotulo: "Mês" }, { rotulo: "Receita (Financeiro)", num: true }, { rotulo: "Vendas registradas", num: true }, { rotulo: "Despesas", num: true }, { rotulo: "Resultado", num: true }, { rotulo: "Prime cost", num: true }],
+          colunas: [{ rotulo: "Mês" }, { rotulo: "Receita (Financeiro)", num: true }, { rotulo: "Vendas registradas", num: true }, { rotulo: "Despesas", num: true }, { rotulo: "Resultado", num: true }, { rotulo: "Prime cost estimado", num: true }],
           linhas: p.meses.map((m) => ({
             destaque: m.resultado !== null && m.resultado < 0,
             celulas: [nomeDoMes(m.mes), dinheiro(m.receita), m.vendas === null ? "indisponível" : m.vendas ? dinheiro(m.vendas) : "—", dinheiro(m.despesas), m.resultado === null ? SITUACAO_CURTA[m.situacao] ?? "a conferir" : dinheiro(m.resultado), pctBr(m.prime_cost)],
@@ -487,6 +489,8 @@ export async function fluxoDeCaixa(raiz, ctx) {
         x.periodos.map((p) => ({
           rotulo: rotuloDoPeriodo(p),
           valor: p.saldo,
+          // Agrupado: o pior dia de dentro do período, marcado em vermelho.
+          menor: x.agrupar !== "dia" ? p.menor_saldo : null,
           detalhe: [
             [rotuloDoPeriodo(p), true],
             [`Saldo: ${dinheiro(p.saldo)}`, true],
