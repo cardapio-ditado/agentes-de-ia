@@ -1,7 +1,7 @@
 import { ErroApi, del, get, post, put } from "../api.js";
 import { ICONES, acaoIcone, avisar, botaoVoltar, campoDeBusca, campoDeFormulario, comIcone, dinheiro, el, esqueleto, estadoDeErro, etiqueta, hojeNaCasa, indicador, preencher, tabelaDeDados, vazio } from "../ui.js";
 import { dataBr } from "../relatorio.js";
-import { comAvisoDeValor, nomeDaCategoria, primeiroValorInvalido, seletorDeCategoria } from "./financeiroConta.js";
+import { comAvisoDeValor, dicaDaAbertura, enviarConferindoAbertura, nomeDaCategoria, primeiroValorInvalido, seletorDeCategoria } from "./financeiroConta.js";
 import { reaisNoCampo } from "../dinheiro.js";
 
 /**
@@ -44,7 +44,8 @@ function botaoSalvar(texto, acao) {
     onclick: async (e) => {
       e.target.disabled = true;
       try {
-        await acao();
+        // `false` = a pessoa desistiu numa confirmação: nada gravado, botão volta.
+        if ((await acao()) === false) e.target.disabled = false;
       } catch (err) {
         avisar(err.message, "erro");
         e.target.disabled = false;
@@ -200,6 +201,7 @@ function formTransferencia(corpo, ctx, cad, voltar) {
     el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Transferir entre contas" }), botaoVoltar(voltar)]),
     el("section", { classe: "cartao pilha" }, [
       el("div", { classe: "grade grade-2" }, [campo("De", de), campo("Para", para), campo("Valor", comAvisoDeValor(valor)), campo("Dia", dia)]),
+      dicaDaAbertura(ativas, [[de, dia], [para, dia]]),
       campo("Descrição", descricao),
       el("small", { classe: "muted", texto: "Transferência não é despesa nem receita: só muda o dinheiro de lugar." }),
     ]),
@@ -210,7 +212,8 @@ function formTransferencia(corpo, ctx, cad, voltar) {
           errado.focus();
           throw new Error("Confira o valor da transferência.");
         }
-        await post(`${base(ctx)}/transferencias`, { de_conta_id: de.value, para_conta_id: para.value, valor: valor.value, dia: dia.value, descricao: descricao.value });
+        const r = await enviarConferindoAbertura((extra) => post(`${base(ctx)}/transferencias`, { de_conta_id: de.value, para_conta_id: para.value, valor: valor.value, dia: dia.value, descricao: descricao.value, ...extra }));
+        if (r?.cancelado) return false;
         avisar("Transferido.", "ok");
         voltar();
       }),
@@ -284,7 +287,7 @@ function formCategoria(corpo, ctx, cad, c, voltar) {
           // O nome decide se a receita conta como venda: mudar isso pede
           // confirmação, para não mexer calado nos indicadores.
           if (!(e instanceof ErroApi && e.status === 409 && /contar como VENDA/.test(e.message))) throw e;
-          if (!confirm(e.message)) return;
+          if (!confirm(e.message)) return false;
           await salvar(ctx, "categorias", c.id, { ...dados, confirmar_natureza: true });
         }
         avisar("Salvo.", "ok");

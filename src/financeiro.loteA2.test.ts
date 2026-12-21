@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contaPadraoDoCaixa, comDataDoSaldo } from "./financeiro.js";
+import { contaPadraoDoCaixa, comDataDoSaldo, movimentosAntesDaAbertura, mensagemAntesDaAbertura } from "./financeiro.js";
+import { montarFluxo } from "./financeiroFluxo.js";
+// Módulo do navegador (sem DOM): o que a tela usa.
+import { dicaDeAbertura } from "../public/js/financeiroRegras.js";
 
 // ============================================================
 // Lote A.2 — data operacional e saldo inicial
@@ -26,3 +29,56 @@ test("A.2 1: conta nova sem dia do saldo recebe o dia da casa; com dia, fica o i
   assert.equal(comDataDoSaldo({ nome: "Itaú", saldo_inicial_em: "2026-12-01" }, "2026-12-20").saldo_inicial_em, "2026-12-01");
 });
 
+const contasA2 = [
+  { id: "caixa", nome: "Caixa da casa", saldo_inicial_em: "2026-12-21" },
+  { id: "itau", nome: "Itaú", saldo_inicial_em: "2026-12-01" },
+];
+
+test("A.2 2: pagamento antes da abertura da conta é apontado (cenário da revisão)", () => {
+  const lista = movimentosAntesDaAbertura(contasA2, [{ conta_id: "caixa", dia: "2026-12-20" }]);
+  assert.deepEqual(lista, [{ conta_id: "caixa", nome: "Caixa da casa", dia: "2026-12-20", abertura: "2026-12-21" }]);
+  const msg = mensagemAntesDaAbertura(lista);
+  assert.match(msg, /20\/12/);
+  assert.match(msg, /Caixa da casa/);
+  assert.match(msg, /começa em 21\/12/);
+  assert.match(msg, /não entra no saldo/);
+  assert.match(msg, /Corrija o dia do saldo inicial.*ou escolha outra conta/);
+});
+
+test("A.2 2: no dia da abertura ou depois, nada a avisar", () => {
+  assert.deepEqual(movimentosAntesDaAbertura(contasA2, [{ conta_id: "caixa", dia: "2026-12-21" }, { conta_id: "itau", dia: "2026-12-20" }]), []);
+});
+
+test("A.2 2: transferência confere as duas pontas", () => {
+  const lista = movimentosAntesDaAbertura(contasA2, [
+    { conta_id: "itau", dia: "2026-12-20" },
+    { conta_id: "caixa", dia: "2026-12-20" },
+  ]);
+  assert.deepEqual(lista.map((x) => x.conta_id), ["caixa"]);
+});
+
+test("A.2 2: conta desconhecida ou sem conta não é apontada aqui", () => {
+  assert.deepEqual(movimentosAntesDaAbertura(contasA2, [{ conta_id: null, dia: "2026-12-01" }, { conta_id: "outra", dia: "2026-12-01" }]), []);
+});
+
+test("A.2 2: o fluxo continua ignorando o que veio antes da abertura (saldo histórico que já inclui o movimento)", () => {
+  const f = montarFluxo({
+    contas: [{ id: "itau", saldo_inicial: 5000, saldo_inicial_em: "2026-12-10" }],
+    pagos: [{ tipo: "pagar", conta_id: "itau", pago_em: "2026-12-05", valor_pago: 350, valor: 350 }],
+    abertos: [],
+    transferencias: [],
+    de: "2026-12-01",
+    ate: "2026-12-20",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+  assert.equal(f.saldo_realizado_hoje, 5000);
+});
+
+
+test("A.2 2: a tela avisa antes de gravar quando o dia é anterior ao início da conta", () => {
+  const caixa = { nome: "Caixa da casa", saldo_inicial_em: "2026-12-21" };
+  assert.match(dicaDeAbertura(caixa, "2026-12-20")!, /Caixa da casa começa em 21\/12.*20\/12 não entra no saldo/);
+  assert.equal(dicaDeAbertura(caixa, "2026-12-21"), null);
+  assert.equal(dicaDeAbertura(null, "2026-12-20"), null);
+});

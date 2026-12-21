@@ -4,7 +4,7 @@ import { anthropicConfig } from "./config.js";
 import { db } from "./supabase.js";
 import { modeloDaTarefa } from "./modelos.js";
 import { lerNumeroDeMaquina } from "./dinheiro.js";
-import { baixarLancamento, criarLancamentos, ErroDoFinanceiro, lerValor, somarDias } from "./financeiro.js";
+import { baixarLancamento, criarLancamentos, ErroDoFinanceiro, lerValor, mensagemAntesDaAbertura, movimentosAntesDaAbertura, somarDias } from "./financeiro.js";
 
 /**
  * CONCILIAÇÃO BANCÁRIA — o extrato do banco conferido com o Financeiro.
@@ -538,10 +538,10 @@ async function historicoDeNomes(venueId: string) {
 }
 
 async function contaDaCasa(venueId: string, contaId: string) {
-  const { data, error } = await cliente().from("fin_contas").select("id, nome").eq("venue_id", venueId).eq("id", contaId).maybeSingle();
+  const { data, error } = await cliente().from("fin_contas").select("id, nome, saldo_inicial_em").eq("venue_id", venueId).eq("id", contaId).maybeSingle();
   if (error) throw new ErroDoFinanceiro(500, `Falha ao abrir a conta: ${error.message}`);
   if (!data) throw new ErroDoFinanceiro(400, "Escolha de qual banco é este extrato.");
-  return data as { id: string; nome: string };
+  return data as { id: string; nome: string; saldo_inicial_em: string };
 }
 
 /** Lê o arquivo e confere linha por linha. Não grava nada: a tela confirma. */
@@ -684,7 +684,7 @@ function lerDecisoes(bruto: unknown): DecisaoDaLinha[] {
  * outras, e volta na lista de problemas.
  */
 export async function confirmarConciliacao(params: { venueId: string; contaId: string; decisoes: unknown; quem?: string | null; timezone: string }) {
-  await contaDaCasa(params.venueId, params.contaId);
+  const conta = await contaDaCasa(params.venueId, params.contaId);
   const decisoes = lerDecisoes(params.decisoes);
   const resultado = { baixados: 0, criados: 0, ignorados: 0, problemas: [] as string[] };
 
@@ -693,7 +693,13 @@ export async function confirmarConciliacao(params: { venueId: string; contaId: s
     try {
       if (d.acao === "ignorar") {
         resultado.ignorados += 1;
-      } else if (d.acao === "baixar") {
+        continue;
+      }
+      // Linha de antes do saldo inicial da conta: não grava. Se o saldo
+      // inicial já a inclui, o certo é ignorá-la; se não, corrigir o dia.
+      const antes = movimentosAntesDaAbertura([conta], [{ conta_id: conta.id, dia: d.data }]);
+      if (antes.length) throw new ErroDoFinanceiro(409, `${mensagemAntesDaAbertura(antes, { podeConfirmar: false })} Se o saldo inicial já inclui esta linha, marque "Ignorar".`);
+      if (d.acao === "baixar") {
         if (!d.lancamento_id) throw new ErroDoFinanceiro(400, "sem a conta escolhida");
         const { data: atual, error } = await cliente().from("fin_lancamentos").select("valor, observacoes, descricao, categoria_id, fornecedor_id").eq("venue_id", params.venueId).eq("id", d.lancamento_id).maybeSingle();
         if (error || !atual) throw new ErroDoFinanceiro(404, "a conta não existe mais");

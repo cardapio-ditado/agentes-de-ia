@@ -91,6 +91,58 @@ async function conferirDataDoSaldo(params: { venueId: string; id?: string | null
   throw new ErroDoFinanceiro(400, `O dia do saldo inicial não pode ser depois de hoje (${d}/${m}/${a}). Use o saldo do extrato de hoje ou de um dia que já passou.`);
 }
 
+// ============================================================
+// Movimento antes da abertura da conta
+// ============================================================
+
+export type MovimentoAntesDaAbertura = { conta_id: string; nome: string; dia: string; abertura: string };
+
+/**
+ * Pagamento, recebimento ou transferência com data anterior ao dia do saldo
+ * inicial da conta. O saldo dessa conta só soma a partir daquele dia, então
+ * o movimento fica fora — o que está certo quando o saldo inicial já o
+ * inclui (casa que começou a usar o sistema com o saldo do extrato), e
+ * errado quando a data de abertura foi digitada (ou criada) adiante.
+ */
+export function movimentosAntesDaAbertura(
+  contas: { id: string; nome: string; saldo_inicial_em: string }[],
+  itens: { conta_id: string | null; dia: string }[],
+): MovimentoAntesDaAbertura[] {
+  const porId = new Map(contas.map((c) => [c.id, c]));
+  const lista: MovimentoAntesDaAbertura[] = [];
+  for (const it of itens) {
+    const c = it.conta_id ? porId.get(it.conta_id) : undefined;
+    if (!c || it.dia >= c.saldo_inicial_em) continue;
+    if (!lista.some((m) => m.conta_id === c.id && m.dia === it.dia)) lista.push({ conta_id: c.id, nome: c.nome, dia: it.dia, abertura: c.saldo_inicial_em });
+  }
+  return lista;
+}
+
+const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** O que fazer, em português: o movimento não entra no saldo, e como resolver. */
+export function mensagemAntesDaAbertura(lista: MovimentoAntesDaAbertura[], { podeConfirmar = true } = {}): string {
+  const fatos = lista.map((m) => `O movimento é de ${diaMes(m.dia)}, mas a conta ${m.nome} começa em ${diaMes(m.abertura)} (dia do saldo inicial): ele não entra no saldo dela.`);
+  return [
+    ...fatos,
+    "Corrija o dia do saldo inicial em Cadastros do financeiro ou escolha outra conta.",
+    podeConfirmar ? "Se o saldo inicial já inclui esse movimento, confirme para gravar assim mesmo." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Confere ANTES de gravar. `confirmado` = a pessoa leu o aviso e quer gravar assim mesmo. */
+async function conferirAbertura(venueId: string, itens: { conta_id: string | null; dia: string }[], confirmado: unknown) {
+  if (confirmado === true) return;
+  const ids = [...new Set(itens.map((i) => i.conta_id).filter((x): x is string => !!x))];
+  if (!ids.length) return;
+  const { data, error } = await cliente().from("fin_contas").select("id, nome, saldo_inicial_em").eq("venue_id", venueId).in("id", ids);
+  if (error) falhar("Falha ao conferir a conta", error.message);
+  const lista = movimentosAntesDaAbertura(data ?? [], itens);
+  if (lista.length) throw new ErroDoFinanceiro(409, mensagemAntesDaAbertura(lista), "antes_da_abertura");
+}
+
 /** Mesmo dia N meses depois; 31/01 + 1 mês = 28/02 (ou 29), e não 03/03. */
 export function somarMeses(iso: string, meses: number): string {
   const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
@@ -548,6 +600,14 @@ export async function criarLancamentos(params: {
 }) {
   const base = camposDoLancamento(params.campos);
   const parcelas = conferirParcelas(params.parcelas);
+  // Paga na hora: tudo o que a baixa vai exigir é conferido ANTES de gravar,
+  // para uma baixa recusada não deixar a conta lançada em aberto.
+  const jaPago = params.campos.ja_pago === true;
+  if (jaPago) {
+    if (!ehData(params.campos.pago_em)) throw new ErroDoFinanceiro(400, "Informe o dia do pagamento.");
+    if (!base.conta_id) throw new ErroDoFinanceiro(400, "Escolha de qual conta o dinheiro saiu (ou entrou).");
+    await conferirAbertura(params.venueId, [{ conta_id: base.conta_id, dia: params.campos.pago_em }], params.campos.confirmar_antes_da_abertura);
+  }
   const recorrente = params.campos.recorrente === true;
   const competencia = ehData(params.campos.competencia) ? params.campos.competencia : null;
   const grupo = parcelas.length > 1 ? randomUUID() : null;
@@ -572,9 +632,9 @@ export async function criarLancamentos(params: {
     falhar("Falha ao lançar", error.message);
   }
   // Paga na hora (compra no Pix, no dinheiro): já entra baixada.
-  if (params.campos.ja_pago === true && ehData(params.campos.pago_em)) {
+  if (jaPago) {
     for (const l of data ?? []) {
-      await baixarLancamento({ venueId: params.venueId, id: l.id, campos: { pago_em: params.campos.pago_em, conta_id: base.conta_id } });
+      await baixarLancamento({ venueId: params.venueId, id: l.id, campos: { pago_em: params.campos.pago_em, conta_id: base.conta_id, confirmar_antes_da_abertura: true } });
     }
   }
   return { criados: (data ?? []).length, grupo_id: grupo };
@@ -690,6 +750,10 @@ export async function editarLancamento(params: { venueId: string; id: string; ca
     if (atual.situacao === "pago") throw new ErroDoFinanceiro(409, "Esta conta já foi paga. Estorne o pagamento para mudar o valor.");
     mudanca.valor = v;
   }
+  // Pagamento já feito mudando de conta: a data dele tem de caber na nova conta.
+  if (atual.situacao === "pago" && atual.pago_em && base.conta_id && base.conta_id !== atual.conta_id) {
+    await conferirAbertura(params.venueId, [{ conta_id: base.conta_id, dia: atual.pago_em }], params.campos.confirmar_antes_da_abertura);
+  }
   const { data, error } = await cliente().from("fin_lancamentos").update(mudanca).eq("venue_id", params.venueId).eq("id", params.id).select("*").single();
   if (error) falhar("Falha ao salvar", error.message);
   if (params.campos.nas_proximas === true && atual.grupo_id) {
@@ -720,6 +784,7 @@ export async function baixarLancamento(params: { venueId: string; id: string; ca
   if (!(juros >= 0) || !(desconto >= 0)) throw new ErroDoFinanceiro(400, "Juros e desconto não podem ser negativos.");
   const contaId = idOuNulo(params.campos.conta_id) ?? atual.conta_id;
   if (!contaId) throw new ErroDoFinanceiro(400, "Escolha de qual conta o dinheiro saiu (ou entrou).");
+  await conferirAbertura(params.venueId, [{ conta_id: contaId, dia: pagoEm }], params.campos.confirmar_antes_da_abertura);
 
   let principal = Number(atual.valor);
   let resto = 0;
@@ -807,6 +872,8 @@ export async function transferir(params: { venueId: string; campos: Record<strin
   const valor = valorOuErro(params.campos.valor);
   if (!de || !para || de === para) throw new ErroDoFinanceiro(400, "Escolha a conta de origem e uma de destino diferente.");
   if (!(valor > 0)) throw new ErroDoFinanceiro(400, "Valor inválido.");
+  const dia = ehData(params.campos.dia) ? params.campos.dia : hojeNaCasa(params.timezone);
+  await conferirAbertura(params.venueId, [{ conta_id: de, dia }, { conta_id: para, dia }], params.campos.confirmar_antes_da_abertura);
   const { data, error } = await cliente()
     .from("fin_transferencias")
     .insert({
@@ -814,7 +881,7 @@ export async function transferir(params: { venueId: string; campos: Record<strin
       de_conta_id: de,
       para_conta_id: para,
       valor,
-      dia: ehData(params.campos.dia) ? params.campos.dia : hojeNaCasa(params.timezone),
+      dia,
       descricao: texto(params.campos.descricao, 200),
       criado_por: params.quem ?? null,
     })

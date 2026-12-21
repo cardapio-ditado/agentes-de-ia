@@ -1,7 +1,8 @@
-import { del, post, put } from "../api.js";
+import { ErroApi, del, post, put } from "../api.js";
 import { avisar, botaoVoltar, campoDeFormulario, dinheiro, el, hojeNaCasa, limpar, preencher } from "../ui.js";
 import { dataBr } from "../relatorio.js";
 import { lerDinheiro, MENSAGEM_DE_VALOR, reaisNoCampo } from "../dinheiro.js";
+import { dicaDeAbertura } from "../financeiroRegras.js";
 
 /**
  * O formulário de uma conta a pagar ou a receber, e o da baixa.
@@ -25,6 +26,42 @@ export const NOME_DO_TIPO = {
  * servidor): "1.200" é mil e duzentos; o que for ambíguo volta NaN.
  */
 export const lerValor = lerDinheiro;
+
+/**
+ * Dica que aparece no formulário quando o dia escolhido é anterior ao dia do
+ * saldo inicial da conta (o movimento não entraria no saldo dela). `pares`:
+ * [seletor da conta, campo do dia, ativo?]. Atualiza ao mudar qualquer um.
+ */
+export function dicaDaAbertura(contas, pares) {
+  const p = el("p", { classe: "aviso aviso-alerta", role: "status", hidden: true });
+  const atualizar = () => {
+    const textos = [...new Set(pares.filter(([, , ativo]) => !ativo || ativo()).map(([s, d]) => dicaDeAbertura(contas.find((c) => c.id === s.value), d.value)).filter(Boolean))];
+    p.textContent = textos.join(" ");
+    p.hidden = !textos.length;
+  };
+  for (const [s, d] of pares) for (const x of [s, d]) for (const ev of ["change", "input"]) x.addEventListener?.(ev, atualizar);
+  atualizar();
+  return Object.assign(p, { atualizar });
+}
+
+/**
+ * Grava conferindo a abertura da conta. Se o servidor recusa porque o dia é
+ * anterior ao saldo inicial (409 antes_da_abertura), a pessoa decide: gravar
+ * assim mesmo (o saldo inicial já inclui o movimento) ou voltar e corrigir.
+ * Devolve `{ cancelado: true }` quando ela volta — nada foi gravado.
+ */
+export async function enviarConferindoAbertura(enviar) {
+  try {
+    return await enviar({});
+  } catch (e) {
+    if (!(e instanceof ErroApi && e.code === "antes_da_abertura")) throw e;
+    if (!confirm(`${e.message}\n\nOK: gravar assim mesmo.\nCancelar: voltar para trocar a conta ou corrigir o dia do saldo inicial.`)) {
+      avisar("Nada foi gravado. Troque a conta ou corrija o dia do saldo inicial em Cadastros do financeiro.", "info");
+      return { cancelado: true };
+    }
+    return await enviar({ confirmar_antes_da_abertura: true });
+  }
+}
 const valorNoCampo = (n) => reaisNoCampo(n);
 
 /**
@@ -189,6 +226,8 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
         ? el("p", { classe: "aviso-ok", texto: `${n.feito} em ${dataBr(existente.pago_em)}: ${dinheiro(Number(existente.valor_pago))}${Number(existente.juros) ? ` (juros ${dinheiro(Number(existente.juros))})` : ""}${Number(existente.desconto) ? ` (desconto ${dinheiro(Number(existente.desconto))})` : ""}` })
         : null,
       dados,
+      // Pago: mudar a conta muda onde o pagamento conta; o dia dele tem de caber nela.
+      pago && existente.pago_em ? dicaDaAbertura(cad.contas.filter((c) => c.id !== existente.conta_id), [[conta, { value: existente.pago_em }]]) : null,
       el("section", { classe: "cartao pilha" }, [
         el("div", { classe: "grade grade-2" }, [
           campo(existente.parcelas ? `Vencimento da parcela ${existente.parcela}/${existente.parcelas}` : "Vencimento", venc),
@@ -208,7 +247,13 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
             if (errado) return errado.focus();
             e.target.disabled = true;
             try {
-              await put(`${base}/lancamentos/${existente.id}`, { ...comum(), vencimento: venc.value, ...(pago ? {} : { valor: lerValor(valor.value) }), nas_proximas: nasProximas.checked });
+              const r = await enviarConferindoAbertura((extra) =>
+                put(`${base}/lancamentos/${existente.id}`, { ...comum(), vencimento: venc.value, ...(pago ? {} : { valor: lerValor(valor.value) }), nas_proximas: nasProximas.checked, ...extra }),
+              );
+              if (r?.cancelado) {
+                e.target.disabled = false;
+                return;
+              }
               avisar("Salvo.", "ok");
               aoTerminar();
             } catch (err) {
@@ -275,6 +320,7 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
   ]);
   const jaPago = el("input", { type: "checkbox" });
   const pagoEm = el("input", { classe: "input", type: "date", value: hojeIso() });
+  const dicaJaPago = dicaDaAbertura(cad.contas, [[conta, pagoEm, () => jaPago.checked]]);
   const areaModo = el("div", { classe: "pilha" });
   const areaParcelas = el("div", { classe: "pilha" });
 
@@ -356,7 +402,7 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
       linhas.push(
         el("div", { classe: "grade grade-2" }, [campo("Valor", comAvisoDeValor(total, { aoMudar: () => desenharSoma() })), campo("Vencimento", primeiro)]),
         el("label", { classe: "linha-campos", style: "align-items:center;gap:8px" }, [jaPago, el("span", { texto: tipo === "pagar" ? "Já está pago" : "Já recebi" })]),
-        el("div", { classe: "grade grade-2", id: "area-ja-pago", hidden: true }, [campo(tipo === "pagar" ? "Pago em" : "Recebido em", pagoEm)]),
+        el("div", { classe: "pilha", id: "area-ja-pago", hidden: true }, [el("div", { classe: "grade grade-2" }, [campo(tipo === "pagar" ? "Pago em" : "Recebido em", pagoEm)]), dicaJaPago]),
       );
     } else {
       linhas.push(
@@ -373,7 +419,7 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
     }
     preencher(areaModo, ...linhas);
     const area = areaModo.querySelector("#area-ja-pago");
-    jaPago.onchange = () => { if (area) area.hidden = !jaPago.checked; };
+    jaPago.onchange = () => { if (area) area.hidden = !jaPago.checked; dicaJaPago.atualizar(); };
   };
   if (modo === "mensal") quantidade.value = 12;
   desenharModo();
@@ -407,14 +453,21 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
           if (modo === "vista" && jaPago.checked && !conta.value) return avisar(`Escolha ${tipo === "pagar" ? "de qual conta saiu" : "em qual conta entrou"}.`, "erro");
           e.target.disabled = true;
           try {
-            const r = await post(`${base}/lancamentos`, {
-              tipo,
-              ...comum(),
-              recorrente: modo === "mensal",
-              parcelas: lista,
-              ja_pago: modo === "vista" && jaPago.checked,
-              pago_em: pagoEm.value,
-            });
+            const r = await enviarConferindoAbertura((extra) =>
+              post(`${base}/lancamentos`, {
+                tipo,
+                ...comum(),
+                recorrente: modo === "mensal",
+                parcelas: lista,
+                ja_pago: modo === "vista" && jaPago.checked,
+                pago_em: pagoEm.value,
+                ...extra,
+              }),
+            );
+            if (r.cancelado) {
+              e.target.disabled = false;
+              return;
+            }
             avisar(r.criados > 1 ? `${r.criados} parcelas lançadas.` : "Conta lançada.", "ok");
             aoTerminar();
           } catch (err) {
@@ -434,6 +487,7 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
   const pagoEm = el("input", { classe: "input", type: "date", value: hojeIso() });
   const contaSel = seletor(cad.contas, l.conta_id ?? cad.formas.find((f) => f.id === l.forma_id)?.conta_id ?? cad.contas[0]?.id, "— escolha —");
   const forma = seletor(cad.formas, l.forma_id);
+  const dicaBaixa = dicaDaAbertura(cad.contas, [[contaSel, pagoEm]]);
   const juros = el("input", { classe: "input", inputmode: "decimal", placeholder: "0,00" });
   const desconto = el("input", { classe: "input", inputmode: "decimal", placeholder: "0,00" });
   const parcial = el("input", { type: "checkbox" });
@@ -465,6 +519,7 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
         campo("Juros / multa", comAvisoDeValor(juros, { aoMudar: () => conta() })),
         campo("Desconto", comAvisoDeValor(desconto, { aoMudar: () => conta() })),
       ]),
+      dicaBaixa,
       el("label", { classe: "linha-campos", style: "align-items:center;gap:8px" }, [parcial, el("span", { texto: tipo === "pagar" ? "Paguei só uma parte" : "Recebi só uma parte" })]),
       areaParcial,
       totalEl,
@@ -484,15 +539,22 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
           if (errado) return errado.focus();
           e.target.disabled = true;
           try {
-            await post(`/v1/venues/${ctx.venue}/financeiro/lancamentos/${l.id}/baixa`, {
-              pago_em: pagoEm.value,
-              conta_id: contaSel.value,
-              forma_id: forma.value || null,
-              juros: juros.value,
-              desconto: desconto.value,
-              parcial: parcial.checked,
-              valor_parcial: valorParcial.value,
-            });
+            const r = await enviarConferindoAbertura((extra) =>
+              post(`/v1/venues/${ctx.venue}/financeiro/lancamentos/${l.id}/baixa`, {
+                pago_em: pagoEm.value,
+                conta_id: contaSel.value,
+                forma_id: forma.value || null,
+                juros: juros.value,
+                desconto: desconto.value,
+                parcial: parcial.checked,
+                valor_parcial: valorParcial.value,
+                ...extra,
+              }),
+            );
+            if (r?.cancelado) {
+              e.target.disabled = false;
+              return;
+            }
             avisar(`${n.feito}.`, "ok");
             aoTerminar();
           } catch (err) {

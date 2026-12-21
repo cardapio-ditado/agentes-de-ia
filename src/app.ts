@@ -1140,7 +1140,7 @@ async function comErroDoFinanceiro<T>(acao: () => Promise<T>): Promise<T> {
     return await acao();
   } catch (e) {
     if (e instanceof ErroDoFinanceiro) {
-      const codigo = e.status === 404 ? "not_found" : e.status === 503 ? "migracao_pendente" : e.status === 409 ? "conflito" : "invalid_request";
+      const codigo = e.codigo ?? (e.status === 404 ? "not_found" : e.status === 503 ? "migracao_pendente" : e.status === 409 ? "conflito" : "invalid_request");
       throw erro(e.status, codigo, e.message);
     }
     throw e;
