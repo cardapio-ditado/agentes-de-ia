@@ -1,7 +1,8 @@
 import { del, get, post, put } from "../api.js";
 import { ICONES, acaoIcone, avisar, botaoVoltar, campoDeBusca, campoDeFormulario, comIcone, dinheiro, el, esqueleto, estadoDeErro, etiqueta, hojeNaCasa, indicador, preencher, tabelaDeDados, vazio } from "../ui.js";
 import { dataBr } from "../relatorio.js";
-import { nomeDaCategoria, seletorDeCategoria } from "./financeiroConta.js";
+import { comAvisoDeValor, nomeDaCategoria, primeiroValorInvalido, seletorDeCategoria } from "./financeiroConta.js";
+import { reaisNoCampo } from "../dinheiro.js";
 
 /**
  * Financeiro — cadastros: bancos e caixas, categorias, formas de pagamento
@@ -16,7 +17,7 @@ const NOME_DA_FORMA = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", cre
 const campo = (rotulo, controle, ajuda) =>
   campoDeFormulario(rotulo, controle, { ajuda });
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([v, t]) => el("option", { value: v, texto: t, selected: v === atual }));
-const valorNoCampo = (n) => (n === null || n === undefined ? "" : Number(n).toFixed(2).replace(".", ","));
+const valorNoCampo = (n) => reaisNoCampo(n);
 
 async function carregar(corpo, ctx) {
   corpo.classList.add("pilha");
@@ -161,12 +162,17 @@ function formConta(corpo, ctx, c, voltar) {
         campo("Banco", banco),
         campo("Agência", agencia),
         campo("Conta", numero),
-        campo("Saldo inicial", saldo, "O saldo do extrato no dia abaixo."),
+        campo("Saldo inicial", comAvisoDeValor(saldo), "O saldo do extrato no dia abaixo. Negativo se a conta começou no vermelho."),
         campo("Saldo do dia", saldoEm, "A partir deste dia o sistema soma entradas e saídas."),
       ]),
     ]),
     el("div", { classe: "reserva-acoes" }, [
       botaoSalvar("Salvar", async () => {
+        const errado = primeiroValorInvalido([{ input: saldo }]);
+        if (errado) {
+          errado.focus();
+          throw new Error("Confira o saldo inicial.");
+        }
         await salvar(ctx, "contas", c?.id, { nome: nome.value, tipo: tipo.value, banco: banco.value, agencia: agencia.value, numero: numero.value, saldo_inicial: saldo.value, saldo_inicial_em: saldoEm.value });
         avisar("Salvo.", "ok");
         voltar();
@@ -191,12 +197,17 @@ function formTransferencia(corpo, ctx, cad, voltar) {
   preencher(corpo, 
     el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Transferir entre contas" }), botaoVoltar(voltar)]),
     el("section", { classe: "cartao pilha" }, [
-      el("div", { classe: "grade grade-2" }, [campo("De", de), campo("Para", para), campo("Valor", valor), campo("Dia", dia)]),
+      el("div", { classe: "grade grade-2" }, [campo("De", de), campo("Para", para), campo("Valor", comAvisoDeValor(valor)), campo("Dia", dia)]),
       campo("Descrição", descricao),
       el("small", { classe: "muted", texto: "Transferência não é despesa nem receita: só muda o dinheiro de lugar." }),
     ]),
     el("div", { classe: "reserva-acoes" }, [
       botaoSalvar("Transferir", async () => {
+        const errado = primeiroValorInvalido([{ input: valor, obrigatorio: true, positivo: true }]);
+        if (errado) {
+          errado.focus();
+          throw new Error("Confira o valor da transferência.");
+        }
         await post(`${base(ctx)}/transferencias`, { de_conta_id: de.value, para_conta_id: para.value, valor: valor.value, dia: dia.value, descricao: descricao.value });
         avisar("Transferido.", "ok");
         voltar();

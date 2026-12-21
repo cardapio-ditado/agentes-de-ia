@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, ehMigracaoPendente } from "./supabase.js";
 import { hojeNaCasa } from "./fuso.js";
+import { lerDinheiro, lerTaxa, MENSAGEM_DE_VALOR } from "./dinheiro.js";
 
 /**
  * Financeiro — Rodada 1: cadastros e contas a pagar e a receber.
@@ -43,14 +44,20 @@ const centavos = (v: number) => Math.round(v * 100);
 const reais = (c: number) => Math.round(c) / 100;
 const idOuNulo = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
 
-/** "1.234,56", "1234.56" e 1234.56 viram 1234.56. */
+/**
+ * Valor em reais digitado na tela ou mandado pela API. A regra (e a tabela
+ * de casos) é a de src/dinheiro.ts: "1.200" é mil e duzentos; "1.2.00" e
+ * "1e3" são recusados (NaN). Número JSON passa como está.
+ */
 export function lerValor(v: unknown): number {
-  if (typeof v === "number") return Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN;
-  const s = String(v ?? "").trim().replace(/[R$\s]/g, "");
-  if (!s) return NaN;
-  const normal = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  const n = Number(normal);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  return lerDinheiro(v);
+}
+
+/** Valor obrigatório: recusa com a mensagem que diz como escrever. */
+function valorOuErro(v: unknown, rotulo?: string): number {
+  const n = lerDinheiro(v);
+  if (Number.isNaN(n)) throw new ErroDoFinanceiro(400, rotulo ? `${rotulo}: ${MENSAGEM_DE_VALOR.charAt(0).toLowerCase()}${MENSAGEM_DE_VALOR.slice(1)}` : MENSAGEM_DE_VALOR);
+  return n;
 }
 
 const DIA_MS = 86_400_000;
@@ -245,8 +252,8 @@ export async function cadastrosDoFinanceiro(venueId: string) {
 export function montarConta(campos: Record<string, unknown>) {
   const nome = texto(campos.nome, 80);
   if (!nome) throw new ErroDoFinanceiro(400, "Dê um nome para a conta (ex.: Itaú, Caixa da casa).");
-  const saldo = campos.saldo_inicial === undefined || campos.saldo_inicial === "" ? 0 : lerValor(campos.saldo_inicial);
-  if (Number.isNaN(saldo)) throw new ErroDoFinanceiro(400, "Saldo inicial inválido.");
+  // Saldo inicial pode ser negativo: conta que começa no cheque especial.
+  const saldo = campos.saldo_inicial === undefined || campos.saldo_inicial === "" ? 0 : valorOuErro(campos.saldo_inicial, "Saldo inicial");
   return {
     nome,
     tipo: TIPOS_DE_CONTA.has(String(campos.tipo)) ? String(campos.tipo) : "corrente",
@@ -277,7 +284,8 @@ export function montarForma(campos: Record<string, unknown>) {
   const nome = texto(campos.nome, 60);
   if (!nome) throw new ErroDoFinanceiro(400, "Dê um nome para a forma de pagamento.");
   const prazo = Math.round(Number(campos.prazo_dias ?? 0));
-  const taxa = campos.taxa === undefined || campos.taxa === "" ? 0 : lerValor(campos.taxa);
+  // Taxa é percentual, não dinheiro: "2,5" é 2,5% (e não passa pela regra do milhar).
+  const taxa = campos.taxa === undefined || campos.taxa === "" ? 0 : lerTaxa(campos.taxa);
   if (!(prazo >= 0 && prazo <= 120)) throw new ErroDoFinanceiro(400, "O prazo vai de 0 a 120 dias.");
   if (!(taxa >= 0 && taxa < 100)) throw new ErroDoFinanceiro(400, "Taxa inválida (em %).");
   return {
@@ -404,7 +412,7 @@ export function conferirParcelas(bruto: unknown): Parcela[] {
   if (bruto.length > 120) throw new ErroDoFinanceiro(400, "No máximo 120 parcelas.");
   return bruto.map((p, i) => {
     const vencimento = (p as Record<string, unknown>)?.vencimento;
-    const valor = lerValor((p as Record<string, unknown>)?.valor);
+    const valor = valorOuErro((p as Record<string, unknown>)?.valor, bruto.length > 1 ? `Parcela ${i + 1}` : undefined);
     if (!ehData(vencimento)) throw new ErroDoFinanceiro(400, `Parcela ${i + 1}: data inválida.`);
     if (!(valor > 0)) throw new ErroDoFinanceiro(400, `Parcela ${i + 1}: valor precisa ser maior que zero.`);
     return { vencimento, valor };
@@ -583,7 +591,7 @@ export async function editarLancamento(params: { venueId: string; id: string; ca
     mudanca.competencia = params.campos.competencia;
   }
   if (params.campos.valor !== undefined) {
-    const v = lerValor(params.campos.valor);
+    const v = valorOuErro(params.campos.valor);
     if (!(v > 0)) throw new ErroDoFinanceiro(400, "Valor precisa ser maior que zero.");
     if (atual.situacao === "pago") throw new ErroDoFinanceiro(409, "Esta conta já foi paga. Estorne o pagamento para mudar o valor.");
     mudanca.valor = v;
@@ -613,8 +621,8 @@ export async function baixarLancamento(params: { venueId: string; id: string; ca
   if (atual.situacao === "pago") throw new ErroDoFinanceiro(409, "Esta conta já está paga.");
   if (atual.situacao === "cancelado") throw new ErroDoFinanceiro(409, "Esta conta foi cancelada.");
   const pagoEm = ehData(params.campos.pago_em) ? params.campos.pago_em : hojeNaCasa(params.timezone ?? "America/Cuiaba");
-  const juros = params.campos.juros === undefined || params.campos.juros === "" ? 0 : lerValor(params.campos.juros);
-  const desconto = params.campos.desconto === undefined || params.campos.desconto === "" ? 0 : lerValor(params.campos.desconto);
+  const juros = params.campos.juros === undefined || params.campos.juros === "" ? 0 : valorOuErro(params.campos.juros, "Juros");
+  const desconto = params.campos.desconto === undefined || params.campos.desconto === "" ? 0 : valorOuErro(params.campos.desconto, "Desconto");
   if (!(juros >= 0) || !(desconto >= 0)) throw new ErroDoFinanceiro(400, "Juros e desconto não podem ser negativos.");
   const contaId = idOuNulo(params.campos.conta_id) ?? atual.conta_id;
   if (!contaId) throw new ErroDoFinanceiro(400, "Escolha de qual conta o dinheiro saiu (ou entrou).");
@@ -622,7 +630,7 @@ export async function baixarLancamento(params: { venueId: string; id: string; ca
   let principal = Number(atual.valor);
   let resto = 0;
   if (params.campos.parcial === true) {
-    const parte = lerValor(params.campos.valor_parcial);
+    const parte = valorOuErro(params.campos.valor_parcial, "Valor pago agora");
     if (!(parte > 0 && parte < principal)) throw new ErroDoFinanceiro(400, "O valor parcial tem de ser maior que zero e menor que a conta.");
     resto = reais(centavos(principal) - centavos(parte));
     principal = parte;
@@ -702,7 +710,7 @@ export async function apagarLancamento(params: { venueId: string; id: string; gr
 export async function transferir(params: { venueId: string; campos: Record<string, unknown>; quem?: string | null; timezone: string }) {
   const de = idOuNulo(params.campos.de_conta_id);
   const para = idOuNulo(params.campos.para_conta_id);
-  const valor = lerValor(params.campos.valor);
+  const valor = valorOuErro(params.campos.valor);
   if (!de || !para || de === para) throw new ErroDoFinanceiro(400, "Escolha a conta de origem e uma de destino diferente.");
   if (!(valor > 0)) throw new ErroDoFinanceiro(400, "Valor inválido.");
   const { data, error } = await cliente()

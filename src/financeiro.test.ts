@@ -5,6 +5,8 @@ import {
   conferirParcelas,
   lerValor,
   montarCategoria,
+  montarConta,
+  montarForma,
   montarFornecedor,
   numerosDoFornecedor,
   resumoDosLancamentos,
@@ -122,4 +124,32 @@ test("números do fornecedor", () => {
   assert.equal(n.atrasado, 600);
   assert.equal(n.proximo_vencimento, "2026-11-05");
   assert.equal(n.categorias[0]!.categoria_id, "beb");
+});
+
+test("A1: valor digitado em pt-BR — 1.200 é mil e duzentos, nunca R$ 1,20", () => {
+  const um = (valor: unknown) => conferirParcelas([{ vencimento: "2026-12-20", valor }])[0]!.valor;
+  assert.equal(um("1.200"), 1200);
+  assert.equal(um("1200"), 1200);
+  assert.equal(um("1.200,00"), 1200);
+  assert.equal(um("R$ 1.234,56"), 1234.56);
+  assert.equal(um("1.234.567,89"), 1234567.89);
+  assert.equal(um("1,20"), 1.2);
+  assert.equal(um("1.20"), 1.2);
+  assert.equal(um(1.2), 1.2);
+  assert.equal(um("1234.5"), 1234.5);
+  for (const ruim of ["", "1.2.00", "12,3,4", "1e3"]) {
+    assert.throws(() => um(ruim), /Confira o valor. Exemplo de mil e duzentos reais — R\$ 1.200,00/, ruim);
+  }
+  assert.throws(() => um("0"), /maior que zero/);
+  assert.throws(() => um("-50"), /maior que zero/);
+  assert.throws(() => conferirParcelas([{ vencimento: "2026-12-20", valor: "10" }, { vencimento: "2026-12-21", valor: "1.2.00" }]), /Parcela 2: confira o valor/);
+});
+
+test("A1: taxa de cartão é percentual e saldo inicial aceita negativo", () => {
+  assert.equal(montarForma({ nome: "Crédito", taxa: "2,5" }).taxa, 2.5);
+  assert.equal(montarForma({ nome: "Crédito", taxa: "2,5%" }).taxa, 2.5);
+  assert.throws(() => montarForma({ nome: "Crédito", taxa: "abc" }), /Taxa inválida/);
+  assert.equal(montarConta({ nome: "Itaú", saldo_inicial: "-1.500,00" }).saldo_inicial, -1500);
+  assert.equal(montarConta({ nome: "Itaú", saldo_inicial: "1.200" }).saldo_inicial, 1200);
+  assert.throws(() => montarConta({ nome: "Itaú", saldo_inicial: "1.2.00" }), /Saldo inicial: confira o valor/);
 });

@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { anthropicConfig } from "./config.js";
 import { db } from "./supabase.js";
 import { modeloDaTarefa } from "./modelos.js";
+import { lerNumeroDeMaquina } from "./dinheiro.js";
 import { baixarLancamento, criarLancamentos, ErroDoFinanceiro, lerValor, somarDias } from "./financeiro.js";
 
 /**
@@ -122,7 +123,8 @@ export function lerOfx(texto: string): ExtratoLido {
   const fitids: (string | null)[] = [];
   for (const b of blocos) {
     const data = lerData(campo(b, "DTPOSTED"));
-    const valor = lerValor(campo(b, "TRNAMT"));
+    // OFX declara o ponto como decimal: "1.200" ali é R$ 1,20, não mil e duzentos.
+    const valor = lerNumeroDeMaquina(campo(b, "TRNAMT"));
     const descricao = [campo(b, "NAME"), campo(b, "MEMO")].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ").replace(/\s+/g, " ").trim();
     if (!data || !Number.isFinite(valor) || valor === 0) {
       avisos.push(`Uma linha do arquivo foi ignorada por falta de data ou valor${descricao ? ` ("${descricao}")` : ""}.`);

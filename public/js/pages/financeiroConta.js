@@ -1,6 +1,7 @@
 import { del, post, put } from "../api.js";
 import { avisar, botaoVoltar, campoDeFormulario, dinheiro, el, hojeNaCasa, limpar, preencher } from "../ui.js";
 import { dataBr } from "../relatorio.js";
+import { lerDinheiro, MENSAGEM_DE_VALOR, reaisNoCampo } from "../dinheiro.js";
 
 /**
  * O formulário de uma conta a pagar ou a receber, e o da baixa.
@@ -19,14 +20,66 @@ export const NOME_DO_TIPO = {
   receber: { conta: "conta a receber", quem: "Cliente", acao: "Receber", feito: "Recebido", saiu: "Em qual conta entrou" },
 };
 
-/** Valor digitado ("1.234,56" ou "1234.56") em número. */
-export function lerValor(v) {
-  const s = String(v ?? "").trim().replace(/[R$\s]/g, "");
-  if (!s) return NaN;
-  const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+/**
+ * Valor digitado em número. A regra é a de ../dinheiro.js (a mesma do
+ * servidor): "1.200" é mil e duzentos; o que for ambíguo volta NaN.
+ */
+export const lerValor = lerDinheiro;
+const valorNoCampo = (n) => reaisNoCampo(n);
+
+/**
+ * Liga um campo de dinheiro: enquanto digita, nada mexe no texto (o cursor
+ * fica onde está); ao sair, o valor aparece em reais ("1.200,00") ou o campo
+ * avisa como escrever — sem apagar o que foi digitado nem os outros campos.
+ * `aoMudar` recebe o texto já formatado, para quem guarda o valor à parte.
+ */
+export function campoDeDinheiro(input, { aoMudar } = {}) {
+  const aviso = el("small", { classe: "valor-invalido", role: "alert", hidden: true, texto: MENSAGEM_DE_VALOR });
+  input.setAttribute("inputmode", "decimal");
+  input.addEventListener("input", () => {
+    aviso.hidden = true;
+    input.removeAttribute("aria-invalid");
+  });
+  input.addEventListener("blur", () => {
+    if (!input.value.trim()) return;
+    const n = lerDinheiro(input.value);
+    if (Number.isNaN(n)) {
+      aviso.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      return;
+    }
+    input.value = reaisNoCampo(n);
+    aoMudar?.(input.value);
+  });
+  return aviso;
 }
-const valorNoCampo = (n) => (n === null || n === undefined || n === "" ? "" : Number(n).toFixed(2).replace(".", ","));
+
+/**
+ * Confere os valores antes de gravar. Devolve o primeiro campo errado (já
+ * marcado e com o aviso à mostra) ou null. Vazio só é erro se obrigatório.
+ */
+export function primeiroValorInvalido(campos) {
+  for (const { input, obrigatorio = false, positivo = false } of campos) {
+    const vazio = !input.value.trim();
+    const n = lerDinheiro(input.value);
+    const errado = vazio ? obrigatorio : Number.isNaN(n) || (positivo && !(n > 0));
+    if (errado) {
+      input.setAttribute("aria-invalid", "true");
+      const aviso = input.parentElement?.querySelector(".valor-invalido");
+      if (aviso) {
+        aviso.textContent = positivo && !vazio && !Number.isNaN(n) ? "O valor precisa ser maior que zero." : MENSAGEM_DE_VALOR;
+        aviso.hidden = false;
+      }
+      return input;
+    }
+  }
+  return null;
+}
+
+/** O controle com o aviso embaixo, para entrar no campoDeFormulario. */
+export function comAvisoDeValor(input, opcoes) {
+  return el("div", { classe: "campo-valor" }, [input, campoDeDinheiro(input, opcoes)]);
+}
 
 /** Select de categorias do tipo, em grupos (categoria › subcategorias). */
 export function seletorDeCategoria(cad, tipo, atual) {
@@ -139,7 +192,7 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
       el("section", { classe: "cartao pilha" }, [
         el("div", { classe: "grade grade-2" }, [
           campo(existente.parcelas ? `Vencimento da parcela ${existente.parcela}/${existente.parcelas}` : "Vencimento", venc),
-          campo("Valor", valor, pago ? "Paga: estorne para mudar o valor." : null),
+          campo("Valor", pago ? valor : comAvisoDeValor(valor), pago ? "Paga: estorne para mudar o valor." : null),
         ]),
         existente.grupo_id
           ? el("label", { classe: "linha-campos", style: "align-items:center;gap:8px" }, [nasProximas, el("span", { texto: "Levar descrição, categoria, fornecedor e forma para as próximas parcelas em aberto" })])
@@ -151,6 +204,8 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
           type: "button",
           texto: "Salvar",
           onclick: async (e) => {
+            const errado = pago ? null : primeiroValorInvalido([{ input: valor, obrigatorio: true, positivo: true }]);
+            if (errado) return errado.focus();
             e.target.disabled = true;
             try {
               await put(`${base}/lancamentos/${existente.id}`, { ...comum(), vencimento: venc.value, ...(pago ? {} : { valor: lerValor(valor.value) }), nas_proximas: nasProximas.checked });
@@ -232,7 +287,10 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
         el("div", { classe: "linha-campos parcela-linha" }, [
           el("strong", { classe: "parcela-num", texto: `${i + 1}ª` }),
           el("input", { classe: "input", type: "date", value: p.vencimento, oninput: (e) => { p.vencimento = e.target.value; } }),
-          el("input", { classe: "input", inputmode: "decimal", value: valorNoCampo(p.valor), oninput: (e) => { p.valor = e.target.value; desenharSoma(); } }),
+          (() => {
+            const campoParcela = el("input", { classe: "input parcela-valor", inputmode: "decimal", "aria-label": `Valor da ${i + 1}ª parcela`, value: typeof p.valor === "number" ? valorNoCampo(p.valor) : p.valor ?? "", oninput: (e) => { p.valor = e.target.value; desenharSoma(); } });
+            return comAvisoDeValor(campoParcela, { aoMudar: (v) => { p.valor = v; desenharSoma(); } });
+          })(),
           el("button", { classe: "btn-icone", type: "button", title: "Tirar esta parcela", texto: "✕", onclick: () => { parcelas.splice(i, 1); desenharParcelas(); } }),
         ]),
       ),
@@ -270,8 +328,9 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
   };
 
   const gerar = async () => {
+    const errado = primeiroValorInvalido([{ input: total, obrigatorio: true, positivo: true }]);
+    if (errado) return errado.focus();
     const valor = lerValor(total.value);
-    if (!(valor > 0)) return avisar("Informe o valor.", "erro");
     try {
       if (modo === "mensal") {
         // Repetir todo mês: cada mês é o valor inteiro (o aluguel não se divide).
@@ -295,14 +354,14 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
     const linhas = [botoesModo];
     if (modo === "vista") {
       linhas.push(
-        el("div", { classe: "grade grade-2" }, [campo("Valor", total), campo("Vencimento", primeiro)]),
+        el("div", { classe: "grade grade-2" }, [campo("Valor", comAvisoDeValor(total, { aoMudar: () => desenharSoma() })), campo("Vencimento", primeiro)]),
         el("label", { classe: "linha-campos", style: "align-items:center;gap:8px" }, [jaPago, el("span", { texto: tipo === "pagar" ? "Já está pago" : "Já recebi" })]),
         el("div", { classe: "grade grade-2", id: "area-ja-pago", hidden: true }, [campo(tipo === "pagar" ? "Pago em" : "Recebido em", pagoEm)]),
       );
     } else {
       linhas.push(
         el("div", { classe: "grade grade-2" }, [
-          campo(modo === "mensal" ? "Valor de cada mês" : "Valor total", total),
+          campo(modo === "mensal" ? "Valor de cada mês" : "Valor total", comAvisoDeValor(total, { aoMudar: () => desenharSoma() })),
           campo(modo === "mensal" ? "Primeiro mês vence em" : "1º vencimento", primeiro),
           campo(modo === "mensal" ? "Quantos meses" : "Quantas parcelas", quantidade),
           modo === "parcelado" ? campo("Intervalo", intervalo) : null,
@@ -329,6 +388,15 @@ export function formularioDeConta(corpo, { ctx, cad, tipo, existente = null, aoT
         type: "button",
         texto: "Lançar",
         onclick: async (e) => {
+          // Nada sai com valor ambíguo: "1.2.00" não vira R$ 1,20 nem R$ 120.
+          if (modo === "vista") {
+            const errado = primeiroValorInvalido([{ input: total, obrigatorio: true, positivo: true }]);
+            if (errado) return errado.focus();
+          } else {
+            const ruins = areaParcelas.querySelectorAll(".parcela-valor");
+            const errado = primeiroValorInvalido([...ruins].map((input) => ({ input, obrigatorio: true, positivo: true })));
+            if (errado) return errado.focus();
+          }
           const lista = modo === "vista" ? [{ vencimento: primeiro.value, valor: lerValor(total.value) }] : parcelas.map((p) => ({ vencimento: p.vencimento, valor: lerValor(p.valor) }));
           if (modo !== "vista" && !lista.length) return avisar("Gere as parcelas antes de lançar.", "erro");
           if (modo === "parcelado") {
@@ -370,7 +438,7 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
   const desconto = el("input", { classe: "input", inputmode: "decimal", placeholder: "0,00" });
   const parcial = el("input", { type: "checkbox" });
   const valorParcial = el("input", { classe: "input", inputmode: "decimal", placeholder: "Quanto foi pago" });
-  const areaParcial = el("div", { hidden: true }, [campo("Valor pago agora", valorParcial, "O resto continua em aberto, como uma conta nova.")]);
+  const areaParcial = el("div", { hidden: true }, [campo("Valor pago agora", comAvisoDeValor(valorParcial, { aoMudar: () => conta() }), "O resto continua em aberto, como uma conta nova.")]);
   const totalEl = el("strong", {});
   const conta = () => {
     const principal = parcial.checked ? lerValor(valorParcial.value) || 0 : Number(l.valor);
@@ -394,8 +462,8 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
         campo(tipo === "pagar" ? "Pago em" : "Recebido em", pagoEm),
         campo(n.saiu, contaSel),
         campo("Forma", forma),
-        campo("Juros / multa", juros),
-        campo("Desconto", desconto),
+        campo("Juros / multa", comAvisoDeValor(juros, { aoMudar: () => conta() })),
+        campo("Desconto", comAvisoDeValor(desconto, { aoMudar: () => conta() })),
       ]),
       el("label", { classe: "linha-campos", style: "align-items:center;gap:8px" }, [parcial, el("span", { texto: tipo === "pagar" ? "Paguei só uma parte" : "Recebi só uma parte" })]),
       areaParcial,
@@ -408,6 +476,12 @@ export function formularioDeBaixa(corpo, { ctx, cad, tipo, conta: l, aoTerminar 
         texto: `Confirmar — ${n.feito.toLowerCase()}`,
         onclick: async (e) => {
           if (!contaSel.value) return avisar(`Escolha ${n.saiu.toLowerCase()}.`, "erro");
+          const errado = primeiroValorInvalido([
+            { input: juros },
+            { input: desconto },
+            ...(parcial.checked ? [{ input: valorParcial, obrigatorio: true, positivo: true }] : []),
+          ]);
+          if (errado) return errado.focus();
           e.target.disabled = true;
           try {
             await post(`/v1/venues/${ctx.venue}/financeiro/lancamentos/${l.id}/baixa`, {
