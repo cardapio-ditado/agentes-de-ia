@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { contaPadraoDoCaixa, comDataDoSaldo, movimentosAntesDaAbertura, mensagemAntesDaAbertura } from "./financeiro.js";
 import { montarFluxo } from "./financeiroFluxo.js";
 // Módulo do navegador (sem DOM): o que a tela usa.
-import { dicaDeAbertura, periodosComMovimento } from "../public/js/financeiroRegras.js";
+import { dicaDeAbertura, periodosComMovimento, seloDoPrimeCostEstimado } from "../public/js/financeiroRegras.js";
 
 // ============================================================
 // Lote A.2 — data operacional e saldo inicial
@@ -133,3 +133,11 @@ test("A.2 4: agrupado mostra todos os períodos, como antes", () => {
   assert.equal(periodosComMovimento(x).length, 1);
 });
 
+
+test("A.2 5: selos do prime cost estimado falam em referência, não em saúde", () => {
+  assert.deepEqual(seloDoPrimeCostEstimado(55), { texto: "Dentro da referência estimada", tom: "ok" });
+  assert.deepEqual(seloDoPrimeCostEstimado(60), { texto: "Dentro da referência estimada", tom: "ok" });
+  assert.deepEqual(seloDoPrimeCostEstimado(63), { texto: "Atenção", tom: "alerta" });
+  assert.deepEqual(seloDoPrimeCostEstimado(70), { texto: "Acima da referência estimada", tom: "perigo" });
+  assert.equal(seloDoPrimeCostEstimado(null), null);
+});

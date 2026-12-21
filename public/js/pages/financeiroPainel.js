@@ -2,7 +2,7 @@ import { get } from "../api.js";
 import { ICONES, comIcone, dinheiro, el, esqueleto, estadoDeErro, etiqueta, faixaDeAviso, hojeNaCasa, indicador, preencher, tabelaDeDados, vazio } from "../ui.js";
 import { botaoDePdf, dataBr, imprimirRelatorio } from "../relatorio.js";
 import { graficoDeResultado, graficoDeSaldo, reaisCurtos } from "./financeiroGraficos.js";
-import { periodosComMovimento, rotuloDoAjuste } from "../financeiroRegras.js";
+import { periodosComMovimento, rotuloDoAjuste, seloDoPrimeCostEstimado } from "../financeiroRegras.js";
 
 /**
  * Financeiro — o painel (sobrou quanto este mês?) e o fluxo de caixa (vai
@@ -36,12 +36,10 @@ function avisoDoResultado(r, tentarDeNovo) {
   });
 }
 
-/** Prime cost (CMV + pessoal sobre a venda): até 60% é saudável; passou de 65%, aperta. */
+/** Prime cost estimado (compras + pessoal sobre a venda): o selo fala em referência, não em saúde. */
 function seloDoPrimeCost(v) {
-  if (v === null) return null;
-  if (v <= 60) return etiqueta("saudável", "etiqueta-ok");
-  if (v <= 65) return etiqueta("no limite", "etiqueta-alerta");
-  return etiqueta("alto", "etiqueta-perigo");
+  const selo = seloDoPrimeCostEstimado(v);
+  return selo ? etiqueta(selo.texto, `etiqueta-${selo.tom}`) : null;
 }
 
 /**
@@ -169,7 +167,7 @@ export async function painelFinanceiro(raiz, ctx) {
                 ? "Sem conclusão enquanto as vendas do mês estiverem a conferir."
                 : !r.indicadores_de_vendas
                   ? "Indisponível: nenhuma venda identificada no mês."
-                  : `Estimativa: compras sobre vendas ${pctBr(r.pct.compras_sobre_vendas)} + pessoal ${pctBr(r.pct.pessoal)}. Não é o prime cost real, que usa o consumo da mercadoria apurado pelo estoque — compra grande num mês e estoque parado distorcem este número. Como referência, até 60% costuma ser saudável.`,
+                  : `Estimativa: compras sobre vendas ${pctBr(r.pct.compras_sobre_vendas)} + pessoal ${pctBr(r.pct.pessoal)}. Não é o prime cost real, que usa o consumo da mercadoria apurado pelo estoque — compra grande num mês e estoque parado distorcem este número. A referência usada é até 60%; entre 60% e 65%, atenção.`,
             }),
           ]),
           el("section", { classe: "cartao pilha" }, [

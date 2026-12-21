@@ -29,3 +29,16 @@ export function periodosComMovimento(x) {
 export function rotuloDoAjuste(valor, dinheiro) {
   return valor ? `saldo inicial / transferência: ${dinheiro(valor)}` : "";
 }
+
+/**
+ * Selo do prime cost ESTIMADO (compras + pessoal sobre as vendas). Enquanto
+ * a conta usar compras, e não o consumo apurado pelo estoque, o selo fala em
+ * referência — não promete "saudável". Referência: até 60%; de 60 a 65%,
+ * atenção; acima de 65%, acima da referência.
+ */
+export function seloDoPrimeCostEstimado(v) {
+  if (v === null || v === undefined) return null;
+  if (v <= 60) return { texto: "Dentro da referência estimada", tom: "ok" };
+  if (v <= 65) return { texto: "Atenção", tom: "alerta" };
+  return { texto: "Acima da referência estimada", tom: "perigo" };
+}
