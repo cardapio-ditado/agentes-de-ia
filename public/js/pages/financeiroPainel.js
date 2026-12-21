@@ -132,6 +132,7 @@ export async function painelFinanceiro(raiz, ctx) {
         ? vazio("O painel acende quando a casa lança as contas", "Cadastre os bancos com o saldo de hoje e lance as contas do mês em Contas a pagar e a receber.")
         : null,
       avisoDoCaixa(p.aviso_do_caixa, { noPainel: true }),
+      avisoDeSaldoFuturo(p.contas_com_saldo_futuro),
       el("div", { classe: "grade" }, [
         indicador({ rotulo: "Saldo hoje", valor: dinheiro(p.saldo_hoje), nota: "realizado, somando bancos e caixas", iconePath: ICONES.banco, cor: "areia", tom: p.saldo_hoje < 0 ? "perigo" : undefined }),
         indicador({ rotulo: "Previsão em 30 dias", valor: dinheiro(p.saldo_em_30_dias), nota: p.menor_saldo_30_dias ? `pior dia: ${dataBr(p.menor_saldo_30_dias.dia).slice(0, 5)} (${reaisCurtos(p.menor_saldo_30_dias.saldo)})` : "pelos vencimentos", iconePath: ICONES.calendario, cor: "musgo", tom: p.saldo_em_30_dias < 0 ? "perigo" : undefined }),
@@ -289,18 +290,26 @@ export async function painelFinanceiro(raiz, ctx) {
 }
 
 /**
- * Conta com saldo inicial marcado para depois de hoje: o fluxo só o conta a
- * partir desse dia. Quase sempre é data digitada errada, e o dono precisa
- * saber por que o saldo de hoje é menor do que ele esperava.
+ * Conta que começa depois de hoje — com saldo ou com R$ 0. O fluxo só a conta
+ * a partir desse dia, e o que for pago nela antes fica fora do saldo. Quase
+ * sempre é data digitada (ou criada) adiante; o dono precisa saber por que o
+ * saldo de hoje não bate. Usado no fluxo e no painel.
  */
-function avisoDeSaldoFuturo(x) {
-  const futuras = x.contas_com_saldo_futuro ?? [];
+function avisoDeSaldoFuturo(futuras = []) {
   if (!futuras.length) return null;
-  const nome = (id) => x.contas.find((c) => c.id === id)?.nome ?? "Uma conta";
+  const frase = (f) => {
+    const nome = f.nome ?? "Uma conta";
+    const quando = dataBr(f.dia).slice(0, 5);
+    const base = f.valor ? `${nome}: saldo inicial de ${dinheiro(f.valor)} em ${quando}, depois de hoje.` : `${nome} começa em ${quando}, depois de hoje.`;
+    const fora = f.antes_da_abertura?.quantidade
+      ? ` ${f.antes_da_abertura.quantidade === 1 ? "Já há 1 movimento" : `Já há ${f.antes_da_abertura.quantidade} movimentos`} antes desse dia (${dinheiro(f.antes_da_abertura.valor)}) fora do saldo.`
+      : "";
+    return base + fora;
+  };
   return faixaDeAviso({
-    tom: "info",
-    titulo: futuras.map((f) => `${nome(f.conta_id)}: saldo inicial de ${dinheiro(f.valor)} em ${dataBr(f.dia).slice(0, 5)}, depois de hoje.`).join(" "),
-    detalhe: "Esse saldo só entra no dia marcado: hoje ele não conta. Se a data foi digitada errada, corrija em Cadastros do financeiro.",
+    tom: futuras.some((f) => f.antes_da_abertura?.quantidade) ? "alerta" : "info",
+    titulo: futuras.map(frase).join(" "),
+    detalhe: `${futuras.some((f) => f.valor) ? "O saldo inicial só entra no dia marcado: hoje ele não conta. " : ""}O que for pago ou recebido na conta antes desse dia não entra no saldo. Se a data foi digitada errada, corrija em Cadastros do financeiro.`,
     acao: el("a", { classe: "btn btn-peq", href: "#fin-cadastros", texto: "Corrigir" }),
   });
 }
@@ -395,7 +404,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
         ]),
       ]),
       avisoDoCaixa(x.aviso),
-      avisoDeSaldoFuturo(x),
+      avisoDeSaldoFuturo(x.contas_com_saldo_futuro),
       el("div", { classe: "grade" }, [
         indicador({
           rotulo: `Saldo em ${dataBr(x.de).slice(0, 5)}`,

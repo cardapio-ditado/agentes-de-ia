@@ -131,10 +131,28 @@ export function montarFluxo(params: {
   // O saldo inicial de cada conta vale a partir da SUA data. Uma conta com
   // saldo informado para depois de hoje não engorda o saldo de hoje (antes,
   // R$ 10.000 marcados para 23/12 escondiam o déficit do dia 21).
-  const saldoFuturo: { conta_id: string; dia: string; valor: number }[] = [];
+  //
+  // Conta que começa depois de hoje é avisada MESMO com saldo zero: tudo o
+  // que for pago nela antes desse dia fica fora do saldo (o "Caixa da casa"
+  // do Miguelzin nasceu assim, com R$ 0 para o dia seguinte). O aviso diz
+  // quanto já ficou de fora; nada é corrigido sozinho.
+  const saldoFuturo: { conta_id: string; dia: string; valor: number; antes_da_abertura: { quantidade: number; valor: number } }[] = [];
   for (const x of contas) {
     ajuste(x.saldo_inicial_em, c(x.saldo_inicial));
-    if (x.saldo_inicial_em > hoje && c(x.saldo_inicial) !== 0) saldoFuturo.push({ conta_id: x.id, dia: x.saldo_inicial_em, valor: r(c(x.saldo_inicial)) });
+    if (x.saldo_inicial_em <= hoje) continue;
+    let quantidade = 0;
+    let fora = 0;
+    for (const p of params.pagos) {
+      if (p.conta_id !== x.id || !p.pago_em || p.pago_em >= x.saldo_inicial_em) continue;
+      quantidade += 1;
+      fora += (p.tipo === "receber" ? 1 : -1) * c(p.valor_pago ?? p.valor);
+    }
+    for (const t of params.transferencias) {
+      if (t.dia >= x.saldo_inicial_em || (t.de_conta_id !== x.id && t.para_conta_id !== x.id)) continue;
+      quantidade += 1;
+      fora += (t.para_conta_id === x.id ? 1 : -1) * c(t.valor);
+    }
+    saldoFuturo.push({ conta_id: x.id, dia: x.saldo_inicial_em, valor: r(c(x.saldo_inicial)), antes_da_abertura: { quantidade, valor: r(fora) } });
   }
   for (const p of params.pagos) {
     if (!p.pago_em || !valeNaConta(p.conta_id, p.pago_em)) continue;
@@ -307,6 +325,8 @@ export function avisoDoCaixa(f: Pick<Fluxo, "hoje" | "ja_negativo" | "saldo_real
   };
 }
 
+const comNomes = <T extends { conta_id: string }>(lista: T[], contas: { id: string; nome: string }[]) => lista.map((f) => ({ ...f, nome: contas.find((x) => x.id === f.conta_id)?.nome ?? "Uma conta" }));
+
 async function lerTudo(venueId: string) {
   const [contas, pagos, abertos, transf] = await Promise.all([
     cliente().from("fin_contas").select("id, nome, saldo_inicial, saldo_inicial_em, ativo").eq("venue_id", venueId),
@@ -329,6 +349,7 @@ export async function fluxoDeCaixa(params: { venueId: string; timezone: string; 
   const fluxo = montarFluxo({ ...dados, de, ate, hoje, agrupar, contaId: params.contaId && /^[0-9a-f-]{36}$/i.test(params.contaId) ? params.contaId : null });
   return {
     ...fluxo,
+    contas_com_saldo_futuro: comNomes(fluxo.contas_com_saldo_futuro, dados.contas),
     aviso: avisoDoCaixa(fluxo),
     contas: dados.contas.filter((x: { ativo: boolean }) => x.ativo).map((x: { id: string; nome: string }) => ({ id: x.id, nome: x.nome })),
   };
@@ -622,6 +643,8 @@ export async function painelFinanceiro(params: { venueId: string; timezone: stri
     primeiro_negativo: fluxo.primeiro_negativo,
     a_cobrar: fluxo.a_cobrar,
     aviso_do_caixa: avisoDoCaixa(fluxo),
+    // Conta que começa depois de hoje (mesmo com R$ 0): o painel também avisa.
+    contas_com_saldo_futuro: comNomes(fluxo.contas_com_saldo_futuro, dados.contas),
     a_vencer: aVencer(dados.abertos, hoje),
     resultado,
     vendas_do_mes: falhouVendas ? null : r(vendasPorMes.get(mes)?.total ?? 0),

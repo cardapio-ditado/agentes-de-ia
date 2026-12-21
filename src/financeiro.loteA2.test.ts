@@ -82,3 +82,30 @@ test("A.2 2: a tela avisa antes de gravar quando o dia é anterior ao início da
   assert.equal(dicaDeAbertura(caixa, "2026-12-21"), null);
   assert.equal(dicaDeAbertura(null, "2026-12-20"), null);
 });
+
+const fluxoMiguelzin = () =>
+  montarFluxo({
+    contas: [{ id: "caixa", saldo_inicial: 0, saldo_inicial_em: "2026-12-21" }],
+    pagos: [{ tipo: "pagar", conta_id: "caixa", pago_em: "2026-12-20", valor_pago: 350, valor: 350 }],
+    abertos: [],
+    transferencias: [],
+    de: "2026-12-13",
+    ate: "2026-12-31",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+
+test("A.2 3: conta com data futura e saldo ZERO também é avisada", () => {
+  const f = fluxoMiguelzin();
+  assert.equal(f.contas_com_saldo_futuro.length, 1);
+  assert.equal(f.contas_com_saldo_futuro[0]!.valor, 0);
+  assert.equal(f.contas_com_saldo_futuro[0]!.dia, "2026-12-21");
+});
+
+test("A.2 3: o aviso conta o que já foi lançado antes da abertura e ficou fora do saldo", () => {
+  const f = fluxoMiguelzin();
+  assert.deepEqual(f.contas_com_saldo_futuro[0]!.antes_da_abertura, { quantidade: 1, valor: -350 });
+  // E o número continua sem mexer: nada é corrigido sozinho.
+  assert.equal(f.saldo_realizado_hoje, 0);
+});
+

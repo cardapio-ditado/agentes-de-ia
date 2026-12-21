@@ -433,7 +433,7 @@ test("A.1 C3: o saldo futuro entra no seu dia, como ajuste (não é receita), e 
   assert.equal(dia("2026-12-23").entradas, 0);
   assert.equal(dia("2026-12-23").entradas_previstas, 0);
   assert.equal(dia("2026-12-23").saldo, 8000);
-  assert.deepEqual(f.contas_com_saldo_futuro, [{ conta_id: "b", dia: "2026-12-23", valor: 10_000 }]);
+  assert.deepEqual(f.contas_com_saldo_futuro, [{ conta_id: "b", dia: "2026-12-23", valor: 10_000, antes_da_abertura: { quantidade: 0, valor: 0 } }]);
 });
 
 test("A.1 C3: período histórico, anterior à abertura da conta B, não tem o saldo dela", () => {

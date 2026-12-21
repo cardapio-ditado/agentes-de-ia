@@ -101,7 +101,7 @@ export async function financeiroContas(corpo, ctx) {
         celulas: [
           el("span", {}, [document.createTextNode(c.nome), [c.banco, c.agencia ? `ag. ${c.agencia}` : null, c.numero ? `c/c ${c.numero}` : null].some(Boolean) ? el("small", { texto: [c.banco, c.agencia ? `ag. ${c.agencia}` : null, c.numero ? `c/c ${c.numero}` : null].filter(Boolean).join(" · ") }) : null]),
           NOME_DA_CONTA[c.tipo] ?? c.tipo,
-          el("span", {}, [document.createTextNode(dinheiro(Number(c.saldo_inicial))), el("small", { texto: `em ${dataBr(c.saldo_inicial_em)}` })]),
+          el("span", {}, [document.createTextNode(dinheiro(Number(c.saldo_inicial))), el("small", { texto: `em ${dataBr(c.saldo_inicial_em)}` }), c.saldo_inicial_em > hojeNaCasa() ? etiqueta("começa depois de hoje", "etiqueta-alerta") : null]),
           c.ativo ? el("span", { classe: Number(c.saldo) < 0 ? "erro" : "", style: "font-weight:600", texto: dinheiro(Number(c.saldo)) }) : etiqueta("Arquivada"),
         ],
       })),
