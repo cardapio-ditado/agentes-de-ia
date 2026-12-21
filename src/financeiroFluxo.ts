@@ -405,7 +405,12 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   let situacao: SituacaoDoResultado;
   if (externas.estado === "falhou") situacao = "indisponivel";
   else if (externas.estado === "sem_dados" || vendasDeFora <= 0) situacao = "completo";
-  else if (vendasVinculadas > 0) situacao = vendasVinculadas === vendasDeFora ? "completo" : "a_conferir";
+  // Com vínculo (origem "pdv"), só é completo se o vinculado bate com as
+  // vendas de fora E não há outra venda lançada à mão: sem vínculo
+  // individual, não dá para provar que a venda manual é de outro canal e não
+  // a mesma venda lançada de novo. Nada é apagado nem descontado: fica a
+  // conferir. Outras receitas (patrocínio) não entram nessa dúvida.
+  else if (vendasVinculadas > 0) situacao = vendasVinculadas === vendasDeFora && receitaDeVendas === vendasVinculadas ? "completo" : "a_conferir";
   else if (receita === 0) situacao = "incompleto";
   else situacao = "a_conferir";
   const conclusivo = situacao === "completo";
@@ -434,7 +439,7 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   return {
     situacao,
     conclusivo,
-    aviso: avisoDoResultado(situacao, vendasDeFora, receita, outrasReceitas),
+    aviso: avisoDoResultado(situacao, vendasDeFora, receita, outrasReceitas, { vinculadas: vendasVinculadas, manuais: receitaDeVendas - vendasVinculadas }),
     // Resultado completo, mas sem venda identificada: os valores valem, os
     // percentuais sobre vendas não existem.
     indicadores_de_vendas: base > 0,
@@ -489,8 +494,20 @@ function reaisInteiros(centavos: number): string {
 }
 
 /** A frase do resultado que não dá para concluir — sem conta que não fecha. */
-export function avisoDoResultado(situacao: SituacaoDoResultado, vendasDeFora: number, receita: number, outras: number): string | null {
+export function avisoDoResultado(
+  situacao: SituacaoDoResultado,
+  vendasDeFora: number,
+  receita: number,
+  outras: number,
+  vendas: { vinculadas: number; manuais: number } = { vinculadas: 0, manuais: 0 },
+): string | null {
   if (situacao === "completo") return null;
+  if (situacao === "a_conferir" && vendas.vinculadas > 0 && vendas.manuais > 0) {
+    return `As vendas do PDV no Financeiro (${reaisInteiros(vendas.vinculadas)}) batem com as vendas registradas, e há mais ${reaisInteiros(vendas.manuais)} em vendas lançadas à mão. Pode ser outro canal ou a mesma venda lançada duas vezes: confira antes de avaliar o resultado. Nenhum lançamento foi descontado.`;
+  }
+  if (situacao === "a_conferir" && vendas.vinculadas > 0) {
+    return `As vendas do PDV no Financeiro (${reaisInteiros(vendas.vinculadas)}) não batem com as vendas registradas (${reaisInteiros(vendasDeFora)}). Confira a diferença antes de avaliar o resultado.`;
+  }
   if (situacao === "indisponivel") return "Não consegui consultar as vendas registradas deste mês agora. O resultado fica sem conclusão até a consulta voltar.";
   if (situacao === "incompleto") {
     return `Há ${reaisInteiros(vendasDeFora)} em vendas registradas, e nenhuma receita no Financeiro. Lance as vendas no Financeiro (ou confira o período) antes de avaliar lucro ou prejuízo.`;

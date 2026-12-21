@@ -367,6 +367,39 @@ test("A.1 C1: sem vendas identificadas, patrocínio não vira base (nada de 7.00
   assert.equal(x.base_dos_percentuais, null);
 });
 
+test("A.1 C2: PDV igual às vendas de fora + vendas manuais a mais — a conferir, sem somar", () => {
+  const pdv = { ...L("receber", "salao", 100_000), origem: "pdv" };
+  const x = montarResultado([pdv, L("receber", "salao", 100_000), L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "a_conferir");
+  assert.equal(x.resultado_final, null);
+  assert.equal(x.pct.compras_sobre_vendas, null);
+  // Nada é apagado nem escondido: a receita lançada continua aparecendo.
+  assert.equal(x.receita, 200_000);
+  assert.match(x.aviso!, /mais R\$ 100\.000 em vendas lançadas à mão/);
+});
+
+test("A.1 C2: canal diferente (delivery manual) com PDV conciliado — pendente, não dá para saber", () => {
+  const catsCanal: CategoriaDoResultado[] = [...catsA3, { id: "delivery", nome: "Delivery", pai_id: "vendas", grupo: "receita", tipo: "receita" }];
+  const pdv = { ...L("receber", "salao", 100_000), origem: "pdv" };
+  const x = montarResultado([pdv, L("receber", "delivery", 30_000), L("pagar", "bebidas", 35_000)], catsCanal, comDados(100_000));
+  assert.equal(x.situacao, "a_conferir");
+});
+
+test("A.1 C2: PDV conciliado e patrocínio — completo, patrocínio fora da base", () => {
+  const pdv = { ...L("receber", "salao", 100_000), origem: "pdv" };
+  const x = montarResultado([pdv, L("receber", "patrocinio", 20_000), L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "completo");
+  assert.equal(x.pct.compras_sobre_vendas, 35);
+  assert.equal(x.resultado_final, 85_000);
+});
+
+test("A.1 C2: PDV vinculado diferente das vendas de fora — a conferir, com os dois totais", () => {
+  const pdv = { ...L("receber", "salao", 80_000), origem: "pdv" };
+  const x = montarResultado([pdv, L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "a_conferir");
+  assert.match(x.aviso!, /R\$ 80\.000\) não batem com as vendas registradas \(R\$ 100\.000\)/);
+});
+
 test("A.1 6: com vendas e outras receitas, todos os percentuais têm a mesma base (as vendas)", () => {
   const x = montarResultado([L("receber", "salao", 100_000), L("receber", "patrocinio", 20_000), L("pagar", "imp", 6_000), L("pagar", "bebidas", 30_000)], catsA3, { estado: "sem_dados", total: 0 });
   assert.equal(x.pct.vendas, 100);
