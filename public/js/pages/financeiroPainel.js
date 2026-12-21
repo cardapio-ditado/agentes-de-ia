@@ -14,6 +14,27 @@ const nomeDoMes = (iso) => `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2,
 const pctBr = (v) => (v === null || v === undefined ? "—" : `${String(v).replace(".", ",")}%`);
 const larguraUtil = (no) => Math.max(300, Math.min(1100, (no.clientWidth || 720) - 34));
 
+const SITUACAO_CURTA = { incompleto: "incompleto", a_conferir: "vendas a conferir", indisponivel: "indisponível" };
+
+/**
+ * O resultado que não dá para concluir: os dois totais lado a lado e o
+ * caminho para conferir. Consulta que falhou ganha "Tentar de novo".
+ */
+function avisoDoResultado(r, tentarDeNovo) {
+  const indisponivel = r.situacao === "indisponivel";
+  return faixaDeAviso({
+    tom: "alerta",
+    titulo: indisponivel ? "Vendas do mês indisponíveis agora" : r.situacao === "incompleto" ? "Resultado incompleto" : "Vendas a conferir",
+    detalhe: r.aviso,
+    acao: indisponivel
+      ? el("button", { classe: "btn btn-peq", type: "button", texto: "Tentar de novo", onclick: tentarDeNovo })
+      : el("div", { classe: "linha-campos", style: "gap:6px;flex-wrap:wrap" }, [
+          el("a", { classe: "btn btn-peq", href: "#fin-receber", texto: "Receitas do Financeiro" }),
+          el("a", { classe: "btn btn-peq", href: "#cmv-painel", texto: "Vendas registradas" }),
+        ]),
+  });
+}
+
 /** Prime cost (CMV + pessoal sobre a venda): até 60% é saudável; passou de 65%, aperta. */
 function seloDoPrimeCost(v) {
   if (v === null) return null;
@@ -71,21 +92,23 @@ export async function painelFinanceiro(raiz, ctx) {
     const r = p.resultado;
     const seletorMes = el("input", { classe: "input", type: "month", value: mes, style: "max-width:190px", "aria-label": "Mês do resultado" });
     seletorMes.addEventListener("change", () => { if (seletorMes.value) { mes = seletorMes.value; carregar(); } });
-    const semDados = !r.receita && !r.linhas.some((l) => l.valor) && !p.saldo_hoje;
-    const sobreVendas = r.base_dos_percentuais === "vendas";
+    const semDados = !r.receita && !r.linhas.some((l) => l.valor) && !p.saldo_hoje && !r.vendas_externas?.total;
+    // Sem conclusão (vendas de fora sem vínculo, consulta que falhou), o que
+    // não dá para afirmar aparece como "a conferir" — nunca como zero.
+    const conclusivo = r.conclusivo !== false;
 
     const linhaDre = (rotulo, valor, pct, { forte = false, menos = false } = {}) =>
       el("div", { classe: `dre-linha${forte ? " dre-forte" : ""}` }, [
         el("span", { texto: `${menos ? "(−) " : forte ? "= " : ""}${rotulo}` }),
-        el("span", { classe: `dre-valor${forte && valor < 0 ? " texto-perigo" : ""}`, texto: dinheiro(valor) }),
+        el("span", { classe: `dre-valor${forte && valor !== null && valor < 0 ? " texto-perigo" : ""}${valor === null ? " muted" : ""}`, texto: valor === null ? "a conferir" : dinheiro(valor) }),
         el("span", { classe: "dre-pct muted", texto: pctBr(pct) }),
       ]);
     const L = Object.fromEntries(r.linhas.map((l) => [l.grupo, l]));
     const dre = el("div", { classe: "dre" }, [
-      linhaDre("Receitas", r.receita, r.receita ? 100 : null),
+      linhaDre("Receitas", r.receita, conclusivo && r.receita ? 100 : null),
       L.deducao.valor ? linhaDre(L.deducao.nome, L.deducao.valor, L.deducao.pct, { menos: true }) : null,
-      linhaDre("Receita líquida", r.receita_liquida, r.receita ? Math.round((r.receita_liquida / r.receita) * 1000) / 10 : null, { forte: true }),
-      linhaDre(L.cmv.nome, L.cmv.valor, L.cmv.pct, { menos: true }),
+      linhaDre("Receita líquida", r.receita_liquida, conclusivo && r.receita ? Math.round((r.receita_liquida / r.receita) * 1000) / 10 : null, { forte: true }),
+      linhaDre(`${L.cmv.nome} (compras)`, L.cmv.valor, L.cmv.pct, { menos: true }),
       linhaDre("Margem bruta", r.margem_bruta, null, { forte: true }),
       ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linhaDre(L[g].nome, L[g].valor, L[g].pct, { menos: true })),
       linhaDre("Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, { forte: true }),
@@ -116,15 +139,26 @@ export async function painelFinanceiro(raiz, ctx) {
             el("h2", { texto: `Resultado de ${nomeDoMes(p.mes)}` }),
             el("p", { classe: "muted", style: "margin:0", texto: "Pelo mês de cada conta (competência), paga ou não." }),
           ]),
+          conclusivo ? null : avisoDoResultado(r, () => carregar()),
           dre,
-          sobreVendas ? el("p", { classe: "muted", style: "margin:0", texto: `Os percentuais estão sobre as vendas registradas no estoque (${dinheiro(p.vendas_do_mes)}), porque as vendas ainda não foram lançadas no Financeiro.` }) : null,
+          conclusivo && r.outras_receitas > 0 && r.base_dos_percentuais === "vendas"
+            ? el("p", { classe: "muted", style: "margin:0", texto: `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas, como patrocínio (${dinheiro(r.outras_receitas)}), ficam fora da base.` })
+            : null,
           r.sem_categoria.quantidade ? el("p", { classe: "texto-alerta", style: "margin:0", texto: `${r.sem_categoria.quantidade} conta(s) sem categoria (${dinheiro(r.sem_categoria.valor)}): estão em "Outros".` }) : null,
         ]),
         el("div", { classe: "pilha" }, [
           el("section", { classe: "cartao pilha" }, [
-            el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Prime cost" }), seloDoPrimeCost(r.pct.prime_cost)]),
-            el("div", { classe: "numero-grande", texto: pctBr(r.pct.prime_cost) }),
-            el("p", { classe: "muted", style: "margin:0", texto: `CMV ${pctBr(r.pct.cmv)} + pessoal ${pctBr(r.pct.pessoal)} sobre a venda. Em restaurante, até 60% é saudável.` }),
+            el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: "Prime cost" }), conclusivo ? seloDoPrimeCost(r.pct.prime_cost) : null]),
+            el("div", { classe: "numero-grande", texto: conclusivo ? pctBr(r.pct.prime_cost) : "—" }),
+            el("p", {
+              classe: "muted",
+              style: "margin:0",
+              // Ainda não há consumo do estoque aqui: o custo de mercadoria é o
+              // que foi COMPRADO no mês, e o rótulo diz isso.
+              texto: conclusivo
+                ? `Compras sobre vendas ${pctBr(r.pct.compras_sobre_vendas)} + pessoal ${pctBr(r.pct.pessoal)}. Em restaurante, até 60% é saudável. Atenção: é o que foi comprado no mês, não o consumo real — compra grande num mês e estoque parado distorcem a margem.`
+                : "Sem conclusão enquanto as vendas do mês estiverem a conferir.",
+            }),
           ]),
           el("section", { classe: "cartao pilha" }, [
             el("h2", { texto: "Ponto de equilíbrio" }),
@@ -133,7 +167,7 @@ export async function painelFinanceiro(raiz, ctx) {
                   el("div", { classe: "numero-grande", texto: dinheiro(p.ponto_de_equilibrio_por_dia) }),
                   el("p", { classe: "muted", style: "margin:0", texto: `por dia (${dinheiro(r.ponto_de_equilibrio)} no mês) para pagar ${dinheiro(r.custos_fixos)} de custo fixo. De cada R$ 100 vendidos sobram R$ ${String(r.margem_de_contribuicao).replace(".", ",")} depois de imposto, taxa e mercadoria.` }),
                 ])
-              : el("p", { classe: "muted", style: "margin:0", texto: "Aparece quando o mês tiver venda e custo lançados." }),
+              : el("p", { classe: "muted", style: "margin:0", texto: conclusivo ? "Aparece quando o mês tiver venda e custo lançados." : "Sem conclusão enquanto as vendas do mês estiverem a conferir." }),
           ]),
           el("section", { classe: "cartao pilha" }, [
             el("h2", { texto: "Caixa do mês" }),
@@ -166,7 +200,14 @@ export async function painelFinanceiro(raiz, ctx) {
         p.meses.map((m) => ({
           rotulo: nomeDoMes(m.mes),
           valor: m.resultado,
-          detalhe: [[nomeDoMes(m.mes), true], [`Receita: ${dinheiro(m.receita || 0)}`], m.vendas ? [`Vendas registradas: ${dinheiro(m.vendas)}`] : null, [`Despesas: ${dinheiro(m.despesas)}`], [`Resultado: ${dinheiro(m.resultado)}`, true], m.prime_cost !== null ? [`Prime cost: ${pctBr(m.prime_cost)}`] : null].filter(Boolean),
+          detalhe: [
+            [nomeDoMes(m.mes), true],
+            [`Receita no Financeiro: ${dinheiro(m.receita || 0)}`],
+            m.vendas ? [`Vendas registradas: ${dinheiro(m.vendas)}`] : m.vendas === null ? ["Vendas registradas: indisponível"] : null,
+            [`Despesas: ${dinheiro(m.despesas)}`],
+            [m.resultado === null ? `Resultado: ${SITUACAO_CURTA[m.situacao] ?? "a conferir"}` : `Resultado: ${dinheiro(m.resultado)}`, true],
+            m.prime_cost !== null ? [`Prime cost: ${pctBr(m.prime_cost)}`] : null,
+          ].filter(Boolean),
         })),
         { largura: larguraUtil(caixaGrafico), titulo: "Resultado por mês" },
       ),
@@ -176,13 +217,15 @@ export async function painelFinanceiro(raiz, ctx) {
   function relatorio(p) {
     const r = p.resultado;
     const L = Object.fromEntries(r.linhas.map((l) => [l.grupo, l]));
-    const linha = (rot, v, pct, forte) => ({ destaque: forte && v < 0, celulas: [rot, dinheiro(v), pctBr(pct)] });
+    const conclusivo = r.conclusivo !== false;
+    const valorOu = (v) => (v === null || v === undefined ? "a conferir" : dinheiro(v));
+    const linha = (rot, v, pct, forte) => ({ destaque: forte && v !== null && v < 0, celulas: [rot, valorOu(v), pctBr(pct)] });
     imprimirRelatorio({
       tipo: "Financeiro",
       titulo: `Resultado de ${nomeDoMes(p.mes)}`,
       periodo: `${dataBr(p.mes)} a ${dataBr(new Date(Date.UTC(Number(p.mes.slice(0, 4)), Number(p.mes.slice(5, 7)), 0)).toISOString().slice(0, 10))}`,
       selos: [
-        { valor: dinheiro(r.resultado_final), rotulo: "resultado do mês", ruim: r.resultado_final < 0 },
+        { valor: valorOu(r.resultado_final), rotulo: conclusivo ? "resultado do mês" : "resultado: sem conclusão", ruim: r.resultado_final !== null && r.resultado_final < 0 },
         { valor: pctBr(r.pct.prime_cost), rotulo: "prime cost", ruim: r.pct.prime_cost !== null && r.pct.prime_cost > 65 },
         { valor: dinheiro(p.saldo_hoje), rotulo: "saldo hoje", ruim: p.saldo_hoje < 0 },
         { valor: p.ponto_de_equilibrio_por_dia !== null ? dinheiro(p.ponto_de_equilibrio_por_dia) : "—", rotulo: "venda mínima por dia" },
@@ -195,19 +238,26 @@ export async function painelFinanceiro(raiz, ctx) {
             linha("Receitas", r.receita, r.receita ? 100 : null),
             linha(`(−) ${L.deducao.nome}`, L.deducao.valor, L.deducao.pct),
             linha("= Receita líquida", r.receita_liquida, null, true),
-            linha(`(−) ${L.cmv.nome}`, L.cmv.valor, L.cmv.pct),
+            linha(`(−) ${L.cmv.nome} (compras)`, L.cmv.valor, L.cmv.pct),
             linha("= Margem bruta", r.margem_bruta, null, true),
             ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linha(`(−) ${L[g].nome}`, L[g].valor, L[g].pct)),
             linha("= Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, true),
             ...["financeiro", "outros", "investimento", "retirada"].map((g) => linha(`(−) ${L[g].nome}`, L[g].valor, L[g].pct)),
             linha("= Resultado do mês", r.resultado_final, r.pct.resultado_final, true),
           ],
-          nota: r.base_dos_percentuais === "vendas" ? `Percentuais sobre as vendas registradas (${dinheiro(p.vendas_do_mes)}).` : null,
+          nota: [
+            r.aviso,
+            conclusivo && r.base_dos_percentuais === "vendas" && r.outras_receitas > 0 ? `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas fora da base.` : null,
+            "Mercadoria = compras do mês, não o consumo real.",
+          ].filter(Boolean).join(" "),
         },
         {
           titulo: "Últimos 6 meses",
-          colunas: [{ rotulo: "Mês" }, { rotulo: "Receita", num: true }, { rotulo: "Despesas", num: true }, { rotulo: "Resultado", num: true }, { rotulo: "Prime cost", num: true }],
-          linhas: p.meses.map((m) => ({ destaque: m.resultado < 0, celulas: [nomeDoMes(m.mes), dinheiro(m.receita || m.vendas), dinheiro(m.despesas), dinheiro(m.resultado), pctBr(m.prime_cost)] })),
+          colunas: [{ rotulo: "Mês" }, { rotulo: "Receita (Financeiro)", num: true }, { rotulo: "Vendas registradas", num: true }, { rotulo: "Despesas", num: true }, { rotulo: "Resultado", num: true }, { rotulo: "Prime cost", num: true }],
+          linhas: p.meses.map((m) => ({
+            destaque: m.resultado !== null && m.resultado < 0,
+            celulas: [nomeDoMes(m.mes), dinheiro(m.receita), m.vendas === null ? "indisponível" : m.vendas ? dinheiro(m.vendas) : "—", dinheiro(m.despesas), m.resultado === null ? SITUACAO_CURTA[m.situacao] ?? "a conferir" : dinheiro(m.resultado), pctBr(m.prime_cost)],
+          })),
         },
         {
           titulo: "Caixa",

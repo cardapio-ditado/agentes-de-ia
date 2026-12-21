@@ -125,11 +125,89 @@ test("resultado do mês, prime cost e ponto de equilíbrio", () => {
   assert.equal(x.categorias[0]!.nome, "Vendas");
 });
 
-test("sem receita lançada, os percentuais usam as vendas da Zig", () => {
+// Antes: sem receita no Financeiro, os percentuais usavam as vendas da Zig e
+// o resultado saía com prejuízo do tamanho das despesas. Pela correção A3
+// isso é "incompleto": nada de lucro, prejuízo ou percentual conclusivo.
+test("sem receita lançada e com vendas de fora, o resultado é incompleto (A3)", () => {
   const x = montarResultado([L("pagar", "bebidas", 3_000), L("pagar", "pessoal", 2_000)], cats, 10_000);
-  assert.equal(x.base_dos_percentuais, "vendas");
-  assert.equal(x.pct.prime_cost, 50);
+  assert.equal(x.situacao, "incompleto");
+  assert.equal(x.base_dos_percentuais, null);
+  assert.equal(x.pct.prime_cost, null);
+  assert.equal(x.resultado_final, null);
   assert.equal(montarResultado([L("pagar", "bebidas", 3_000)], cats).base_dos_percentuais, null);
+});
+
+// ============================================================
+// A3 — a tabela do documento de correções
+// ============================================================
+const catsA3: CategoriaDoResultado[] = [
+  ...cats,
+  { id: "outras", nome: "Outras receitas", pai_id: null, grupo: "receita", tipo: "receita" },
+  { id: "patrocinio", nome: "Patrocínio", pai_id: "outras", grupo: "receita", tipo: "receita" },
+];
+const comDados = (total: number) => ({ estado: "com_dados" as const, total, origens: ["pdv"] });
+
+test("A3: R$ 100.000 de vendas de fora, Financeiro zerado — incompleto, sem prejuízo de R$ 35.000", () => {
+  const x = montarResultado([L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "incompleto");
+  assert.equal(x.conclusivo, false);
+  assert.equal(x.resultado_final, null);
+  assert.equal(x.resultado_operacional, null);
+  assert.equal(x.margem_bruta, null);
+  assert.equal(x.ponto_de_equilibrio, null);
+  assert.equal(x.pct.compras_sobre_vendas, null);
+  assert.equal(x.despesas, 35_000);
+  assert.equal(x.vendas_externas.total, 100_000);
+  assert.match(x.aviso!, /R\$ 100\.000 em vendas registradas/);
+});
+
+test("A3: R$ 100.000 de fora e R$ 500 de patrocínio sem vínculo — divergência, sem 7.000%", () => {
+  const x = montarResultado([L("receber", "patrocinio", 500), L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "a_conferir");
+  assert.equal(x.pct.cmv, null);
+  assert.equal(x.pct.compras_sobre_vendas, null);
+  assert.ok(x.linhas.every((l) => l.pct === null));
+  assert.equal(x.resultado_final, null);
+  assert.equal(x.receita_de_vendas, 0);
+  assert.equal(x.outras_receitas, 500);
+  assert.equal(x.aviso, "Há R$ 100.000 em vendas registradas e R$ 500 em receitas no Financeiro (nenhuma como venda). Confira a diferença antes de avaliar o resultado.");
+});
+
+test("A3: R$ 100.000 no Financeiro vindos das mesmas vendas — base de R$ 100.000 uma vez, compras 35%", () => {
+  const vendaVinculada = { ...L("receber", "salao", 100_000), origem: "pdv" };
+  const x = montarResultado([vendaVinculada, L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "completo");
+  assert.equal(x.receita, 100_000);
+  assert.equal(x.pct.compras_sobre_vendas, 35);
+  assert.equal(x.resultado_final, 65_000);
+});
+
+test("A3: totais iguais sem vínculo não provam que são as mesmas vendas", () => {
+  const x = montarResultado([L("receber", "salao", 100_000), L("pagar", "bebidas", 35_000)], catsA3, comDados(100_000));
+  assert.equal(x.situacao, "a_conferir");
+  assert.equal(x.resultado_final, null);
+});
+
+test("A3: casa sem integração — fluxo manual, compras 35%", () => {
+  const x = montarResultado([L("receber", "salao", 100_000), L("pagar", "bebidas", 35_000)], catsA3, { estado: "sem_dados", total: 0 });
+  assert.equal(x.situacao, "completo");
+  assert.equal(x.pct.compras_sobre_vendas, 35);
+  assert.equal(x.resultado_final, 65_000);
+});
+
+test("A3: patrocínio não entra na base dos percentuais", () => {
+  const x = montarResultado([L("receber", "salao", 100_000), L("receber", "patrocinio", 20_000), L("pagar", "bebidas", 35_000)], catsA3, { estado: "sem_dados", total: 0 });
+  assert.equal(x.base_dos_percentuais, "vendas");
+  assert.equal(x.pct.compras_sobre_vendas, 35);
+  assert.equal(x.receita, 120_000);
+});
+
+test("A3: consulta das vendas falhou — indisponível, nunca zero", () => {
+  const x = montarResultado([L("receber", "salao", 100_000), L("pagar", "bebidas", 35_000)], catsA3, { estado: "falhou", total: 0 });
+  assert.equal(x.situacao, "indisponivel");
+  assert.equal(x.resultado_final, null);
+  assert.equal(x.pct.compras_sobre_vendas, null);
+  assert.match(x.aviso!, /Não consegui consultar/);
 });
 
 test("a vencer: atrasado, hoje, 7 e 30 dias", () => {

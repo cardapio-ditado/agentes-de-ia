@@ -1,5 +1,5 @@
-import { db } from "./supabase.js";
 import { hojeNaCasa } from "./fuso.js";
+import { db, ehMigracaoPendente } from "./supabase.js";
 import { ErroDoFinanceiro, GRUPOS, type Grupo, somarDias, somarMeses } from "./financeiro.js";
 
 /**
@@ -309,7 +309,34 @@ export interface LancamentoDoResultado {
   categoria_id: string | null;
   valor: number;
   competencia: string;
+  /** "pdv" = a receita veio das mesmas vendas do PDV: é o vínculo que permite não somar duas vezes. */
+  origem?: string | null;
 }
+
+/**
+ * As vendas de fora do Financeiro (faturamento do dia, da Zig ou digitado no
+ * Custos e estoque) num mês. `falhou` não é zero: é "não sei".
+ */
+export interface VendasExternas {
+  estado: "com_dados" | "sem_dados" | "falhou";
+  total: number;
+  /** De onde veio: "pdv" (Zig), "manual" (digitado) ou os dois. */
+  origens?: string[];
+}
+
+/**
+ * Em que pé está o resultado do mês:
+ *  - completo: dá para concluir (só Financeiro, ou vendas de fora vinculadas);
+ *  - incompleto: há vendas de fora e nenhuma receita no Financeiro;
+ *  - a_conferir: há os dois, sem vínculo que prove que são as mesmas vendas;
+ *  - indisponivel: a consulta das vendas de fora falhou.
+ * Fora de "completo", lucro, prejuízo, margem, percentuais e ponto de
+ * equilíbrio não saem: sairiam errados (a casa que lança a venda só na Zig
+ * aparecia com prejuízo do tamanho das compras).
+ */
+export type SituacaoDoResultado = "completo" | "incompleto" | "a_conferir" | "indisponivel";
+
+const sem = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export interface CategoriaDoResultado {
   id: string;
   nome: string;
@@ -326,10 +353,15 @@ const FIXOS: Grupo[] = ["pessoal", "ocupacao", "operacao", "administrativo", "ma
  * painel avisa quanto está sem categoria, porque número sem categoria é
  * número que ninguém confere.
  *
- * `baseDeVendas` é o faturamento a usar nos percentuais quando a casa ainda
- * não lança as vendas no Financeiro (o da Zig/caixa, por exemplo).
+ * Receita de VENDAS (categorias debaixo de "Vendas") fica separada das
+ * outras receitas (patrocínio, rendimento): é ela que se compara com as
+ * vendas de fora e que serve de base aos percentuais.
+ *
+ * `vendas` são as vendas registradas fora do Financeiro (ver VendasExternas).
+ * Um número sozinho é aceito por compatibilidade: maior que zero = com dados.
  */
-export function montarResultado(lancamentos: LancamentoDoResultado[], categorias: CategoriaDoResultado[], baseDeVendas = 0) {
+export function montarResultado(lancamentos: LancamentoDoResultado[], categorias: CategoriaDoResultado[], vendas: VendasExternas | number = 0) {
+  const externas: VendasExternas = typeof vendas === "number" ? { estado: vendas > 0 ? "com_dados" : "sem_dados", total: vendas } : vendas;
   const porId = new Map(categorias.map((x) => [x.id, x]));
   const topo = (id: string | null) => {
     const cat = id ? porId.get(id) : undefined;
@@ -340,6 +372,8 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   const porCategoria = new Map<string, { id: string; nome: string; grupo: Grupo; valor: number }>();
   let semCategoria = 0;
   let semCategoriaQtd = 0;
+  let receitaDeVendas = 0;
+  let vendasVinculadas = 0;
   for (const l of lancamentos) {
     const v = c(l.valor);
     const cat = l.categoria_id ? porId.get(l.categoria_id) : undefined;
@@ -348,6 +382,11 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
     // Receita lançada em categoria de despesa (ou o contrário) entra com o sinal certo.
     const sinal = (grupo === "receita") === (l.tipo === "receber") ? 1 : -1;
     porGrupo.set(grupo, (porGrupo.get(grupo) ?? 0) + sinal * v);
+    if (grupo === "receita" && l.tipo === "receber") {
+      const ehVenda = l.origem === "pdv" || (pai ? sem(pai.nome).startsWith("venda") : false);
+      if (ehVenda) receitaDeVendas += v;
+      if (l.origem === "pdv") vendasVinculadas += v;
+    }
     if (!cat) {
       semCategoria += v;
       semCategoriaQtd++;
@@ -359,7 +398,21 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   }
   const g = (id: Grupo) => porGrupo.get(id) ?? 0;
   const receita = g("receita");
-  const base = receita > 0 ? receita : c(baseDeVendas);
+  const outrasReceitas = receita - receitaDeVendas;
+  const vendasDeFora = c(externas.total);
+
+  // Em que pé está, comparando sempre em centavos.
+  let situacao: SituacaoDoResultado;
+  if (externas.estado === "falhou") situacao = "indisponivel";
+  else if (externas.estado === "sem_dados" || vendasDeFora <= 0) situacao = "completo";
+  else if (vendasVinculadas > 0) situacao = vendasVinculadas === vendasDeFora ? "completo" : "a_conferir";
+  else if (receita === 0) situacao = "incompleto";
+  else situacao = "a_conferir";
+  const conclusivo = situacao === "completo";
+
+  // A base dos percentuais é a VENDA (não o patrocínio); sem venda
+  // separada, a receita inteira, como antes.
+  const base = conclusivo ? (receitaDeVendas > 0 ? receitaDeVendas : receita) : 0;
   const pct = (v: number) => (base > 0 ? Math.round((v / base) * 1000) / 10 : null);
   const receitaLiquida = receita - g("deducao");
   const margemBruta = receitaLiquida - g("cmv");
@@ -374,19 +427,30 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   const fixos = FIXOS.reduce((s, x) => s + g(x), 0);
   const margemContribuicao = base > 0 ? 1 - variaveis / base : null;
   const pontoDeEquilibrio = margemContribuicao && margemContribuicao > 0 ? Math.round(fixos / margemContribuicao) : null;
+  const seConclusivo = (v: number) => (conclusivo ? r(v) : null);
 
   return {
-    base_dos_percentuais: receita > 0 ? "receita" : base > 0 ? "vendas" : null,
+    situacao,
+    conclusivo,
+    aviso: avisoDoResultado(situacao, vendasDeFora, receita, outrasReceitas),
+    vendas_externas: { estado: externas.estado, total: r(vendasDeFora), origens: externas.origens ?? [] },
+    receita_de_vendas: r(receitaDeVendas),
+    outras_receitas: r(outrasReceitas),
+    base_dos_percentuais: base > 0 ? (receitaDeVendas > 0 ? "vendas" : "receita") : null,
     receita: r(receita),
     deducoes: r(g("deducao")),
-    receita_liquida: r(receitaLiquida),
+    receita_liquida: seConclusivo(receitaLiquida),
     cmv: r(g("cmv")),
-    margem_bruta: r(margemBruta),
+    margem_bruta: seConclusivo(margemBruta),
+    despesas: r(GRUPOS.filter((x) => x.id !== "receita").reduce((t, x) => t + g(x.id), 0)),
     linhas: GRUPOS.filter((x) => x.id !== "receita").map((x) => ({ grupo: x.id, nome: x.nome, valor: r(g(x.id)), pct: pct(g(x.id)) })),
-    resultado_operacional: r(resultadoOperacional),
-    resultado_final: r(resultadoFinal),
+    resultado_operacional: seConclusivo(resultadoOperacional),
+    resultado_final: seConclusivo(resultadoFinal),
     pct: {
+      // Hoje a única fonte de custo de mercadoria são as COMPRAS lançadas:
+      // é "compras sobre vendas", não o consumo real (o estoque não entra).
       cmv: pct(g("cmv")),
+      compras_sobre_vendas: pct(g("cmv")),
       pessoal: pct(g("pessoal")),
       prime_cost: pct(g("cmv") + g("pessoal")),
       ocupacao: pct(g("ocupacao")),
@@ -401,6 +465,20 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
       .map((x) => ({ ...x, valor: r(x.valor), pct: pct(x.valor) }))
       .sort((a, b) => b.valor - a.valor),
   };
+}
+
+function reaisInteiros(centavos: number): string {
+  return reaisFalados(centavos / 100);
+}
+
+/** A frase do resultado que não dá para concluir — sem conta que não fecha. */
+export function avisoDoResultado(situacao: SituacaoDoResultado, vendasDeFora: number, receita: number, outras: number): string | null {
+  if (situacao === "completo") return null;
+  if (situacao === "indisponivel") return "Não consegui consultar as vendas registradas deste mês agora. O resultado fica sem conclusão até a consulta voltar.";
+  if (situacao === "incompleto") {
+    return `Há ${reaisInteiros(vendasDeFora)} em vendas registradas, e nenhuma receita no Financeiro. Lance as vendas no Financeiro (ou confira o período) antes de avaliar lucro ou prejuízo.`;
+  }
+  return `Há ${reaisInteiros(vendasDeFora)} em vendas registradas e ${reaisInteiros(receita)} em receitas no Financeiro${outras > 0 && outras === receita ? " (nenhuma como venda)" : ""}. Confira a diferença antes de avaliar o resultado.`;
 }
 
 /** Quanto vence (e quanto já atrasou) daqui até N dias. */
@@ -424,28 +502,40 @@ export async function painelFinanceiro(params: { venueId: string; timezone: stri
 
   const [cats, competencia, caixa, fatur, dados] = await Promise.all([
     cliente().from("fin_categorias").select("id, nome, pai_id, grupo, tipo").eq("venue_id", params.venueId),
-    cliente().from("fin_lancamentos").select("tipo, categoria_id, valor, competencia").eq("venue_id", params.venueId).neq("situacao", "cancelado").gte("competencia", seisMeses).lte("competencia", fim).limit(50_000),
+    cliente().from("fin_lancamentos").select("tipo, categoria_id, valor, competencia, origem").eq("venue_id", params.venueId).neq("situacao", "cancelado").gte("competencia", seisMeses).lte("competencia", fim).limit(50_000),
     cliente().from("fin_lancamentos").select("tipo, valor_pago, valor").eq("venue_id", params.venueId).eq("situacao", "pago").gte("pago_em", mes).lte("pago_em", fim).limit(50_000),
-    cliente().from("faturamento_diario").select("data_referencia, valor").eq("venue_id", params.venueId).gte("data_referencia", seisMeses).lte("data_referencia", fim).limit(5_000),
+    cliente().from("faturamento_diario").select("data_referencia, valor, origem").eq("venue_id", params.venueId).gte("data_referencia", seisMeses).lte("data_referencia", fim).limit(5_000),
     lerTudo(params.venueId),
   ]);
   for (const x of [cats, competencia, caixa]) if (x.error) throw new ErroDoFinanceiro(500, `Falha ao montar o painel: ${x.error.message}`);
   const categorias = (cats.data ?? []) as CategoriaDoResultado[];
   const lanc = (competencia.data ?? []) as LancamentoDoResultado[];
   // O faturamento do estoque (Zig ou digitado) é opcional: casa sem o
-  // Custos e estoque simplesmente não tem.
-  const vendasPorMes = new Map<string, number>();
-  for (const f of (fatur.error ? [] : fatur.data ?? []) as { data_referencia: string; valor: number }[]) {
+  // Custos e estoque simplesmente não tem (a tabela nem existe = sem dados).
+  // Uma consulta que FALHOU é outra coisa: não vira zero.
+  const falhouVendas = Boolean(fatur.error && !ehMigracaoPendente(fatur.error.message));
+  if (fatur.error && falhouVendas) console.error("[financeiro] vendas registradas indisponíveis:", fatur.error.message);
+  const vendasPorMes = new Map<string, { total: number; origens: Set<string> }>();
+  for (const f of (fatur.error ? [] : fatur.data ?? []) as { data_referencia: string; valor: number; origem: string | null }[]) {
     const k = `${f.data_referencia.slice(0, 7)}-01`;
-    vendasPorMes.set(k, (vendasPorMes.get(k) ?? 0) + c(f.valor));
+    const atual = vendasPorMes.get(k) ?? { total: 0, origens: new Set<string>() };
+    atual.total += c(f.valor);
+    if (f.origem) atual.origens.add(f.origem);
+    vendasPorMes.set(k, atual);
   }
+  const vendasDe = (m: string): VendasExternas => {
+    if (falhouVendas) return { estado: "falhou", total: 0 };
+    const v = vendasPorMes.get(m);
+    return v && v.total > 0 ? { estado: "com_dados", total: r(v.total), origens: [...v.origens] } : { estado: "sem_dados", total: 0 };
+  };
 
   const doMes = (m: string) => lanc.filter((l) => l.competencia >= m && l.competencia <= fimDoMes(m));
-  const resultado = montarResultado(doMes(mes), categorias, r(vendasPorMes.get(mes) ?? 0));
+  const resultado = montarResultado(doMes(mes), categorias, vendasDe(mes));
   const meses = Array.from({ length: 6 }, (_, i) => somarMeses(seisMeses, i)).map((m) => {
-    const x = montarResultado(doMes(m), categorias, r(vendasPorMes.get(m) ?? 0));
-    const despesas = x.linhas.reduce((s, l) => s + c(l.valor), 0);
-    return { mes: m, receita: x.receita, vendas: r(vendasPorMes.get(m) ?? 0), despesas: r(despesas), resultado: x.resultado_final, prime_cost: x.pct.prime_cost };
+    const x = montarResultado(doMes(m), categorias, vendasDe(m));
+    // Mês sem conclusão vai com resultado nulo: o gráfico e o PDF mostram
+    // "incompleto", nunca um prejuízo que não existiu.
+    return { mes: m, situacao: x.situacao, receita: x.receita, vendas: x.vendas_externas.estado === "falhou" ? null : x.vendas_externas.total, despesas: x.despesas, resultado: x.resultado_final, prime_cost: x.pct.prime_cost };
   });
 
   const caixaDoMes = { entradas: 0, saidas: 0 };
@@ -467,7 +557,8 @@ export async function painelFinanceiro(params: { venueId: string; timezone: stri
     aviso_do_caixa: avisoDoCaixa(fluxo),
     a_vencer: aVencer(dados.abertos, hoje),
     resultado,
-    vendas_do_mes: r(vendasPorMes.get(mes) ?? 0),
+    vendas_do_mes: falhouVendas ? null : r(vendasPorMes.get(mes)?.total ?? 0),
+    vendas_indisponiveis: falhouVendas,
     ponto_de_equilibrio_por_dia: resultado.ponto_de_equilibrio === null ? null : Math.round((resultado.ponto_de_equilibrio / diasNoMes) * 100) / 100,
     caixa_do_mes: { entradas: r(caixaDoMes.entradas), saidas: r(caixaDoMes.saidas), saldo: r(caixaDoMes.entradas - caixaDoMes.saidas) },
     meses,

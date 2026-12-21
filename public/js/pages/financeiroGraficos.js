@@ -138,10 +138,12 @@ export function graficoDeSaldo(pontos, { largura = 720, altura = 240, marcaIndic
 export function graficoDeResultado(barras, { largura = 720, altura = 220, titulo = "Resultado" } = {}) {
   const m = { esq: 78, dir: 12, topo: 22, base: 28 };
   const { raiz, s, dica } = moldura(largura, altura);
-  s.setAttribute("aria-label", `${titulo}: ${barras.map((b) => `${b.rotulo} ${reaisCurtos(b.valor)}`).join(", ")}`);
+  // Mês sem conclusão (valor null) não vira barra de zero: fica marcado
+  // "a conferir" no lugar da barra, e a escala usa só os meses com valor.
+  s.setAttribute("aria-label", `${titulo}: ${barras.map((b) => `${b.rotulo} ${b.valor === null ? "a conferir" : reaisCurtos(b.valor)}`).join(", ")}`);
   if (!barras.length) return raiz;
-  const vals = barras.map((b) => b.valor);
-  const { lo, hi, ticks } = escala(Math.min(...vals), Math.max(...vals));
+  const vals = barras.map((b) => b.valor).filter((v) => v !== null && v !== undefined);
+  const { lo, hi, ticks } = escala(vals.length ? Math.min(0, ...vals) : 0, vals.length ? Math.max(0, ...vals) : 1);
   const W = largura - m.esq - m.dir;
   const H = altura - m.topo - m.base;
   const y = (v) => m.topo + H - ((v - lo) / (hi - lo || 1)) * H;
@@ -156,10 +158,30 @@ export function graficoDeResultado(barras, { largura = 720, altura = 220, titulo
   // Faixa estreita (celular): o número vai só na última barra e na pior; o
   // resto fica na dica. E o mês perde o ano.
   const estreito = faixa < 56;
-  const pior = vals.indexOf(Math.min(...vals));
+  const comValor = barras.map((b) => (b.valor === null || b.valor === undefined ? Infinity : b.valor));
+  const pior = comValor.indexOf(Math.min(...comValor));
   barras.forEach((b, i) => {
     const cx = m.esq + faixa * i + faixa / 2;
     const y0 = y(0);
+    if (b.valor === null || b.valor === undefined) {
+      const marca = svg("text", { x: cx, y: y0 - 6, "text-anchor": "middle", class: "g-rotulo" });
+      marca.textContent = estreito ? "?" : "a conferir";
+      s.append(marca);
+      const t0 = svg("text", { x: cx, y: altura - 8, "text-anchor": "middle", class: "g-rotulo" });
+      t0.textContent = estreito ? b.rotulo.split("/")[0] : b.rotulo;
+      s.append(t0);
+      const alvo0 = svg("rect", { x: cx - faixa / 2, y: 0, width: faixa, height: altura, fill: "transparent" });
+      const mostrar0 = () => {
+        const caixa = s.getBoundingClientRect();
+        const k = caixa.width / largura;
+        mostrarDica(raiz, dica, cx * k, y0 * k, b.detalhe ?? [[b.rotulo, true], ["a conferir"]]);
+      };
+      alvo0.addEventListener("pointerenter", mostrar0);
+      alvo0.addEventListener("pointerdown", mostrar0);
+      alvo0.addEventListener("pointerleave", () => { dica.hidden = true; });
+      s.append(alvo0);
+      return;
+    }
     const y1 = y(b.valor);
     const alto = Math.max(1, Math.abs(y1 - y0));
     const topo = Math.min(y0, y1);
