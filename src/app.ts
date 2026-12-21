@@ -324,6 +324,7 @@ import {
   verificarWebhookWhatsapp,
 } from "./channels/whatsappCloud.js";
 import { nomesDaEquipeParaChecklist, painelDosChecklists } from "./checklistPainel.js";
+import { confirmarConciliacao, esquecerNome, memoriaDosNomes, prepararConciliacao, sugerirCategoriasComIA } from "./financeiroConciliacao.js";
 import {
   LIMITE_FOTO_BYTES,
   concluirRun,
@@ -3120,6 +3121,55 @@ async function roteasApi(
         }
         if (metodo === "DELETE" && p.length === 5) {
           return ok(res, await comErroDoFinanceiro(() => apagarTransferencia({ venueId: venue.id, id: idValido(p[4]) })));
+        }
+      }
+      // ---- Conciliação bancária ----
+      // POST /financeiro/conciliacao/ler?conta=&nome=&media_type= — corpo: o arquivo
+      // (OFX, CSV, PDF ou foto). Devolve cada linha conferida; não grava nada.
+      if (secao === "conciliacao") {
+        if (metodo === "POST" && p[4] === "ler" && p.length === 5) {
+          const arquivo = await lerBinario(req, 15_000_000);
+          return ok(
+            res,
+            await comErroDoFinanceiro(() =>
+              prepararConciliacao({
+                venueId: venue.id,
+                contaId: idValido(url.searchParams.get("conta") ?? undefined),
+                arquivo,
+                nome: url.searchParams.get("nome") ?? "",
+                mediaType: (url.searchParams.get("media_type") ?? "").toLowerCase(),
+              }),
+            ),
+          );
+        }
+        // POST /financeiro/conciliacao/sugerir — { itens: [{id, descricao, tipo}] }: a IA sugere categoria
+        if (metodo === "POST" && p[4] === "sugerir" && p.length === 5) {
+          const corpo = (await lerJson(req, 500_000)) as { itens?: unknown };
+          const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).map((i: Record<string, unknown>) => ({
+            id: String(i.id ?? ""),
+            descricao: String(i.descricao ?? "").slice(0, 300),
+            tipo: i.tipo === "receber" ? ("receber" as const) : ("pagar" as const),
+          }));
+          return ok(res, await comErroDoFinanceiro(() => sugerirCategoriasComIA({ venueId: venue.id, descricoes: itens })));
+        }
+        // POST /financeiro/conciliacao/confirmar — { conta_id, decisoes: [...] }
+        if (metodo === "POST" && p[4] === "confirmar" && p.length === 5) {
+          const corpo = (await lerJson(req, 2_000_000)) as Record<string, unknown>;
+          return ok(
+            res,
+            await comErroDoFinanceiro(() =>
+              confirmarConciliacao({ venueId: venue.id, contaId: idValido(String(corpo.conta_id ?? "")), decisoes: corpo.decisoes, quem: chave.name, timezone: fuso }),
+            ),
+          );
+        }
+        // GET /financeiro/conciliacao/memoria · DELETE /financeiro/conciliacao/memoria?chave=
+        if (p[4] === "memoria" && p.length === 5) {
+          if (metodo === "GET") return ok(res, await comErroDoFinanceiro(() => memoriaDosNomes(venue.id)));
+          if (metodo === "DELETE") {
+            const nome = (url.searchParams.get("chave") ?? "").trim();
+            if (!nome) throw erro(400, "invalid_request", "Diga qual nome esquecer.");
+            return ok(res, await comErroDoFinanceiro(() => esquecerNome(venue.id, nome)));
+          }
         }
       }
       throw erro(404, "not_found", "Rota do Financeiro não encontrada.");

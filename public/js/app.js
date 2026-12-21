@@ -45,6 +45,7 @@ import { delivery } from "./pages/delivery.js";
 import { rh } from "./pages/rh.js";
 import { contasAPagar, contasAReceber } from "./pages/financeiro.js";
 import { fluxoDeCaixa, painelFinanceiro } from "./pages/financeiroPainel.js";
+import { conciliacaoBancaria } from "./pages/financeiroConciliacao.js";
 import { financeiroCategorias, financeiroContas, financeiroFormas, financeiroFornecedores } from "./pages/financeiroCadastros.js";
 
 /**
@@ -193,6 +194,7 @@ const PAGINAS = [
   { id: "fin-painel", modulo: "financeiro", rotulo: "Painel financeiro", icone: ICONES.painel, render: painelFinanceiro, subtitulo: "Sobrou quanto este mês — e se vai faltar dinheiro" },
   { id: "fin-pagar", modulo: "financeiro", rotulo: "Contas a pagar", icone: ICONES.caixa, render: contasAPagar, subtitulo: "O que sai, com o dia de pagar — e o que já atrasou" },
   { id: "fin-receber", modulo: "financeiro", rotulo: "Contas a receber", icone: ICONES.raio, render: contasAReceber, subtitulo: "O que entra: vendas a receber, eventos, o que te devem" },
+  { id: "fin-conciliacao", modulo: "financeiro", rotulo: "Conciliação bancária", icone: ICONES.banco, render: conciliacaoBancaria, subtitulo: "O extrato do banco conferido com o financeiro — e o que se repete já vem preenchido" },
   { id: "fin-fluxo", modulo: "financeiro", grupo: "analise", rotulo: "Fluxo de caixa", icone: ICONES.relogio, render: fluxoDeCaixa, subtitulo: "O saldo de hoje, o que vai entrar e o que vai sair, dia a dia" },
   {
     id: "fin-cadastros", modulo: "financeiro", grupo: "configurar", rotulo: "Cadastros do financeiro", icone: ICONES.organizacao, subtitulo: "Bancos e caixas, categorias, formas de pagamento e fornecedores",

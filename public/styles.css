@@ -6569,3 +6569,37 @@ button.chk-dia:focus-visible { outline: 2px solid var(--foco); outline-offset: 2
 :root[data-visual="novo"]:not([data-tema="escuro"]) .hex-etiqueta-ativa { background: #e6e4cc; color: #3f4a28; }
 :root[data-visual="novo"]:not([data-tema="escuro"]) .hex-apagado { color: #857a64; }
 :root[data-visual="novo"]:not([data-tema="escuro"]) .hex-apagado .hex-icone { background: #efe1cf; color: #857a64; }
+
+/* ---------- 26. Conciliação bancária ----------
+   Uma linha do extrato por item: data, nome do banco, valor e a situação em
+   cima; embaixo, o que fazer com ela. No celular tudo empilha. */
+.conc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.conc-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.conc-linha { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--borda); }
+.conc-linha:first-child { border-top: 0; }
+.conc-linha-topo { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+.conc-data { font-variant-numeric: tabular-nums; color: var(--texto-2); font-size: 13.5px; }
+.conc-desc { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.conc-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conc-saida { color: var(--perigo); }
+.conc-entrada { color: var(--ok); }
+.conc-feita { opacity: 0.75; }
+.conc-detalhe { margin: 0 0 0 58px; font-size: 13.5px; }
+.conc-escolha, .conc-acao { margin-left: 58px; }
+.conc-escolha .select { width: 100%; max-width: 720px; }
+.conc-campos { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.conc-campos :is(.input, .select) { width: 100%; min-width: 0; }
+.conc-fonte { margin-top: 6px; }
+.conc-rodape { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conc-memoria summary { cursor: pointer; font-weight: 700; }
+.conc-memoria-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.conc-memoria-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--borda); }
+.conc-chave { font-size: 12.5px; }
+@media (max-width: 720px) {
+  .conc-linha-topo { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .conc-linha-topo > .etiqueta { grid-column: 2 / -1; justify-self: start; }
+  .conc-escolha, .conc-acao, .conc-detalhe { margin-left: 0; }
+  .conc-campos { grid-template-columns: minmax(0, 1fr); }
+  /* A barra de baixo do celular ocupa o pé da tela. */
+  .conc-rodape { bottom: 92px; }
+}

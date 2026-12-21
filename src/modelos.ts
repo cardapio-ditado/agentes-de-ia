@@ -32,6 +32,8 @@ const TAREFAS = {
   treinamento: "MODELO_TREINAMENTO",
   /** Decidir se um comentário no Instagram merece o direct do agente. */
   comentarios: "MODELO_COMENTARIOS",
+  /** Ler extrato bancário (PDF, foto) e sugerir a categoria dos movimentos. */
+  conciliacao: "MODELO_CONCILIACAO",
 } as const;
 
 export type TarefaDeIA = keyof typeof TAREFAS;
