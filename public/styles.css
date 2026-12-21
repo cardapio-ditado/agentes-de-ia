@@ -6612,3 +6612,12 @@ button.chk-dia:focus-visible { outline: 2px solid var(--foco); outline-offset: 2
 .valor-invalido[hidden] { display: none; }
 .app .input[aria-invalid="true"] { border-color: var(--perigo); box-shadow: 0 0 0 1px var(--perigo); }
 .parcela-linha .campo-valor { flex: 1 1 140px; }
+
+/* ---------- 28. Aviso com mais de um atalho ----------
+   No celular, o grupo de botões desce para a linha de baixo, como o botão
+   único já descia: na mesma linha ele espremia o texto em uma palavra. */
+.faixa-aviso > .linha-campos { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .faixa-aviso { grid-template-columns: auto minmax(0, 1fr); }
+  .faixa-aviso > :is(.btn, .linha-campos) { grid-column: 1 / -1; justify-content: flex-start; }
+}

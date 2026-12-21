@@ -108,7 +108,7 @@ export async function painelFinanceiro(raiz, ctx) {
       linhaDre("Receitas", r.receita, conclusivo && r.receita ? 100 : null),
       L.deducao.valor ? linhaDre(L.deducao.nome, L.deducao.valor, L.deducao.pct, { menos: true }) : null,
       linhaDre("Receita líquida", r.receita_liquida, conclusivo && r.receita ? Math.round((r.receita_liquida / r.receita) * 1000) / 10 : null, { forte: true }),
-      linhaDre(`${L.cmv.nome} (compras)`, L.cmv.valor, L.cmv.pct, { menos: true }),
+      linhaDre("Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct, { menos: true }),
       linhaDre("Margem bruta", r.margem_bruta, null, { forte: true }),
       ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linhaDre(L[g].nome, L[g].valor, L[g].pct, { menos: true })),
       linhaDre("Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, { forte: true }),
@@ -133,13 +133,15 @@ export async function painelFinanceiro(raiz, ctx) {
         indicador({ rotulo: "A pagar em 7 dias", valor: dinheiro(pagar7), nota: p.a_vencer.pagar.atrasado ? `+ ${dinheiro(p.a_vencer.pagar.atrasado)} atrasado` : "nada atrasado", iconePath: ICONES.saida_dinheiro, cor: "marca", tom: p.a_vencer.pagar.atrasado > 0 ? "alerta" : undefined }),
         indicador({ rotulo: "A receber em 7 dias", valor: dinheiro(p.a_vencer.receber.hoje + p.a_vencer.receber.proximos_7), nota: p.a_vencer.receber.atrasado ? `${dinheiro(p.a_vencer.receber.atrasado)} atrasado para cobrar, fora da previsão` : "previsto, não garantido", iconePath: ICONES.entrada_dinheiro, cor: "pinho" }),
       ]),
+      // O resultado sem conclusão avisa em largura inteira, antes das colunas:
+      // espremido dentro do cartão, o aviso virava uma coluna de palavras.
+      conclusivo ? null : avisoDoResultado(r, () => carregar()),
       el("div", { classe: "grade grade-2 fin-colunas" }, [
         el("section", { classe: "cartao pilha" }, [
           el("div", {}, [
             el("h2", { texto: `Resultado de ${nomeDoMes(p.mes)}` }),
             el("p", { classe: "muted", style: "margin:0", texto: "Pelo mês de cada conta (competência), paga ou não." }),
           ]),
-          conclusivo ? null : avisoDoResultado(r, () => carregar()),
           dre,
           conclusivo && r.outras_receitas > 0 && r.base_dos_percentuais === "vendas"
             ? el("p", { classe: "muted", style: "margin:0", texto: `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas, como patrocínio (${dinheiro(r.outras_receitas)}), ficam fora da base.` })
@@ -235,10 +237,10 @@ export async function painelFinanceiro(raiz, ctx) {
           titulo: "Resultado (competência)",
           colunas: [{ rotulo: "" }, { rotulo: "Valor", num: true }, { rotulo: "% da venda", num: true }],
           linhas: [
-            linha("Receitas", r.receita, r.receita ? 100 : null),
+            linha("Receitas", r.receita, conclusivo && r.receita ? 100 : null),
             linha(`(−) ${L.deducao.nome}`, L.deducao.valor, L.deducao.pct),
             linha("= Receita líquida", r.receita_liquida, null, true),
-            linha(`(−) ${L.cmv.nome} (compras)`, L.cmv.valor, L.cmv.pct),
+            linha("(−) Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct),
             linha("= Margem bruta", r.margem_bruta, null, true),
             ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linha(`(−) ${L[g].nome}`, L[g].valor, L[g].pct)),
             linha("= Resultado operacional", r.resultado_operacional, r.pct.resultado_operacional, true),
