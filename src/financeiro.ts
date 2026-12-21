@@ -24,6 +24,8 @@ export class ErroDoFinanceiro extends Error {
   constructor(
     public readonly status: number,
     mensagem: string,
+    /** Código para a tela reagir sem depender do texto (ex.: "antes_da_abertura"). */
+    public readonly codigo?: string,
   ) {
     super(mensagem);
     this.name = "ErroDoFinanceiro";
@@ -151,8 +153,24 @@ export const FORMAS_PADRAO: { nome: string; tipo: string; prazo_dias: number }[]
 const TIPOS_DE_FORMA = new Set(["dinheiro", "pix", "debito", "credito", "boleto", "transferencia", "cheque", "voucher", "outro"]);
 const TIPOS_DE_CONTA = new Set(["corrente", "poupanca", "caixa", "digital", "investimento"]);
 
+/**
+ * O caixa que nasce sozinho. O dia do saldo vai explícito, no relógio da
+ * casa: o banco roda em UTC e o padrão da coluna (current_date) dava
+ * "amanhã" para quem abria o Financeiro depois das 20h em Cuiabá — foi o
+ * que aconteceu com o "Caixa da casa" do Miguelzin (criado às 21:25 de
+ * 20/12, gravado com saldo de 21/12).
+ */
+export function contaPadraoDoCaixa(timezone: string, agora = new Date()) {
+  return { nome: "Caixa da casa", tipo: "caixa", ordem: 0, saldo_inicial_em: hojeNaCasa(timezone, agora) };
+}
+
+/** Conta nova sem o dia do saldo: vale o dia de hoje NA CASA (nunca o current_date do banco). */
+export function comDataDoSaldo<T extends Record<string, unknown>>(linha: T, hoje: string): T & { saldo_inicial_em: unknown } {
+  return { ...linha, saldo_inicial_em: ehData(linha.saldo_inicial_em) ? linha.saldo_inicial_em : hoje };
+}
+
 /** Na primeira vez que a casa abre o Financeiro, o básico já está lá. */
-export async function garantirPadroes(venueId: string): Promise<void> {
+export async function garantirPadroes(venueId: string, timezone = "America/Cuiaba"): Promise<void> {
   const contar = async (tabela: string) => {
     const { count, error } = await cliente().from(tabela).select("id", { count: "exact", head: true }).eq("venue_id", venueId);
     if (error) falhar("Falha ao abrir o Financeiro", error.message);
@@ -161,7 +179,7 @@ export async function garantirPadroes(venueId: string): Promise<void> {
   const [categorias, formas, contas] = await Promise.all([contar("fin_categorias"), contar("fin_formas"), contar("fin_contas")]);
 
   if (contas === 0) {
-    const { error } = await cliente().from("fin_contas").insert({ venue_id: venueId, nome: "Caixa da casa", tipo: "caixa", ordem: 0 });
+    const { error } = await cliente().from("fin_contas").insert({ venue_id: venueId, ...contaPadraoDoCaixa(timezone) });
     if (error) falhar("Falha ao criar o caixa", error.message);
   }
   if (formas === 0) {
@@ -262,7 +280,7 @@ export function saldosDasContas(
 }
 
 export async function cadastrosDoFinanceiro(venueId: string, timezone = "America/Cuiaba") {
-  await garantirPadroes(venueId);
+  await garantirPadroes(venueId, timezone);
   const [contas, categorias, formas, fornecedores, pagos, transf] = await Promise.all([
     cliente().from("fin_contas").select("*").eq("venue_id", venueId).order("ordem").order("nome"),
     cliente().from("fin_categorias").select("*").eq("venue_id", venueId).order("ordem").order("nome"),
@@ -408,8 +426,9 @@ async function conferirNaturezaDaReceita(params: { venueId: string; id?: string 
 }
 
 export async function salvarCadastro(params: { venueId: string; qual: Cadastro; id?: string | null; campos: Record<string, unknown>; timezone?: string }) {
-  const linha = MONTAR[params.qual](params.campos);
+  let linha = MONTAR[params.qual](params.campos);
   const tabela = TABELA_DO_CADASTRO[params.qual];
+  if (params.qual === "contas" && !params.id) linha = comDataDoSaldo(linha, hojeNaCasa(params.timezone ?? "America/Cuiaba"));
   if (params.qual === "contas") await conferirDataDoSaldo(params, linha);
   if (params.qual === "categorias" && linha.pai_id) {
     // A subcategoria herda o tipo e o grupo do pai: "Energia" dentro de
