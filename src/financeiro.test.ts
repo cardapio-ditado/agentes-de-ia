@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ErroDoFinanceiro,
   conferirParcelas,
+  dataDoSaldoAceita,
   lerValor,
   montarCategoria,
   montarConta,
@@ -154,3 +155,18 @@ test("A1: taxa de cartão é percentual e saldo inicial aceita negativo", () => 
   assert.throws(() => montarConta({ nome: "Itaú", saldo_inicial: "1.2.00" }), /Saldo inicial: confira o valor/);
 });
 
+test("A.1 C3: saldo da conta respeita a data do saldo inicial", () => {
+  const contas = [
+    { id: "a", saldo_inicial: 2000, saldo_inicial_em: "2026-12-01" },
+    { id: "b", saldo_inicial: 10_000, saldo_inicial_em: "2026-12-23" },
+  ];
+  assert.deepEqual(saldosDasContas(contas, [], [], "2026-12-20"), { a: 2000, b: 0 });
+  assert.deepEqual(saldosDasContas(contas, [], [], "2026-12-23"), { a: 2000, b: 10_000 });
+});
+
+test("A.1 C3: saldo inicial novo não pode ter data futura; o gravado antes continua salvando", () => {
+  assert.equal(dataDoSaldoAceita("2026-12-20", "2026-12-20", null), true);
+  assert.equal(dataDoSaldoAceita("2026-12-23", "2026-12-20", null), false);
+  assert.equal(dataDoSaldoAceita("2026-12-23", "2026-12-20", "2026-12-23"), true);
+  assert.equal(dataDoSaldoAceita("2026-12-24", "2026-12-20", "2026-12-23"), false);
+});

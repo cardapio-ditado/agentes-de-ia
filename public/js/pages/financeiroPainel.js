@@ -286,6 +286,23 @@ export async function painelFinanceiro(raiz, ctx) {
   }
 }
 
+/**
+ * Conta com saldo inicial marcado para depois de hoje: o fluxo só o conta a
+ * partir desse dia. Quase sempre é data digitada errada, e o dono precisa
+ * saber por que o saldo de hoje é menor do que ele esperava.
+ */
+function avisoDeSaldoFuturo(x) {
+  const futuras = x.contas_com_saldo_futuro ?? [];
+  if (!futuras.length) return null;
+  const nome = (id) => x.contas.find((c) => c.id === id)?.nome ?? "Uma conta";
+  return faixaDeAviso({
+    tom: "info",
+    titulo: futuras.map((f) => `${nome(f.conta_id)}: saldo inicial de ${dinheiro(f.valor)} em ${dataBr(f.dia).slice(0, 5)}, depois de hoje.`).join(" "),
+    detalhe: "Esse saldo só entra no dia marcado: hoje ele não conta. Se a data foi digitada errada, corrija em Cadastros do financeiro.",
+    acao: el("a", { classe: "btn btn-peq", href: "#fin-cadastros", texto: "Corrigir" }),
+  });
+}
+
 // ============================================================
 // Fluxo de caixa
 // ============================================================
@@ -376,6 +393,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
         ]),
       ]),
       avisoDoCaixa(x.aviso),
+      avisoDeSaldoFuturo(x),
       el("div", { classe: "grade" }, [
         indicador({
           rotulo: `Saldo em ${dataBr(x.de).slice(0, 5)}`,
@@ -405,7 +423,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
      * lado de fora. Por semana ou por mês, a lista já é curta e vai direto.
      */
     function tabelaDoFluxo() {
-      const comMovimento = x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || x.agrupar !== "dia");
+      const comMovimento = x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || p.ajustes || x.agrupar !== "dia");
       const ehHoje = (p) => p.inicio <= x.hoje && p.fim >= x.hoje;
       const ouTraco = (v) => (v ? dinheiro(v) : null);
       // Agrupado, o período mostra também o pior dia de dentro dele: o saldo
@@ -414,7 +432,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
       const linhaDo = (p) => ({
         classe: p.menor_saldo < 0 ? "linha-perigo" : ehHoje(p) ? "linha-atencao" : null,
         celulas: [
-          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}${piorDentro(p)}`,
+          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}${p.ajustes ? ` · saldo inicial / transferência: ${dinheiro(p.ajustes)}` : ""}${piorDentro(p)}`,
           ouTraco(p.entradas),
           ouTraco(p.entradas_previstas),
           ouTraco(p.saidas),
@@ -475,6 +493,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
             x.agrupar !== "dia" && p.menor_saldo < p.saldo ? [`Pior dia: ${dataBr(p.menor_saldo_dia).slice(0, 5)} (${dinheiro(p.menor_saldo)})`] : null,
             p.entradas || p.entradas_previstas ? [`Entradas: ${dinheiro(p.entradas + p.entradas_previstas)}${p.entradas_previstas ? " (prevista)" : ""}`] : null,
             p.saidas || p.saidas_previstas ? [`Saídas: ${dinheiro(p.saidas + p.saidas_previstas)}${p.saidas_previstas ? " (prevista)" : ""}`] : null,
+            p.ajustes ? [`Saldo inicial / transferência: ${dinheiro(p.ajustes)}`] : null,
           ].filter(Boolean),
         })),
         { largura: larguraUtil(caixa), marcaIndice: indiceHoje, titulo: "Saldo" },

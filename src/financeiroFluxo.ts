@@ -105,13 +105,16 @@ export function montarFluxo(params: {
   const valeNaConta = (conta: string | null, dia: string) => conta !== null && abertura.has(conta) && dia >= abertura.get(conta)!;
 
   // Tudo em centavos (+ entra / − sai).
-  const saldoDasContas = contas.reduce((s, x) => s + c(x.saldo_inicial), 0);
-  let saldoInicial = saldoDasContas;
-  let realizadoHoje = saldoDasContas;
+  let saldoInicial = 0;
+  let realizadoHoje = 0;
   const entra = new Map<string, number>();
   const sai = new Map<string, number>();
   const entraPrev = new Map<string, number>();
   const saiPrev = new Map<string, number>();
+  // Mexe no saldo sem ser entrada nem saída da operação: o saldo inicial de
+  // uma conta e, no consolidado, a transferência cuja outra ponta ainda não
+  // existe. Não é receita nem despesa, e não aparece como tal.
+  const ajustes = new Map<string, number>();
   const somar = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 
   const realizado = (dia: string, v: number, sinal: 1 | -1) => {
@@ -119,15 +122,37 @@ export function montarFluxo(params: {
     if (dia < de) saldoInicial += sinal * v;
     else if (dia <= ate) somar(sinal > 0 ? entra : sai, dia, v);
   };
+  const ajuste = (dia: string, v: number) => {
+    if (dia <= hoje) realizadoHoje += v;
+    if (dia < de) saldoInicial += v;
+    else if (dia <= ate) somar(ajustes, dia, v);
+  };
+
+  // O saldo inicial de cada conta vale a partir da SUA data. Uma conta com
+  // saldo informado para depois de hoje não engorda o saldo de hoje (antes,
+  // R$ 10.000 marcados para 23/12 escondiam o déficit do dia 21).
+  const saldoFuturo: { conta_id: string; dia: string; valor: number }[] = [];
+  for (const x of contas) {
+    ajuste(x.saldo_inicial_em, c(x.saldo_inicial));
+    if (x.saldo_inicial_em > hoje && c(x.saldo_inicial) !== 0) saldoFuturo.push({ conta_id: x.id, dia: x.saldo_inicial_em, valor: r(c(x.saldo_inicial)) });
+  }
   for (const p of params.pagos) {
     if (!p.pago_em || !valeNaConta(p.conta_id, p.pago_em)) continue;
     realizado(p.pago_em, c(p.valor_pago ?? p.valor), p.tipo === "receber" ? 1 : -1);
   }
-  if (params.contaId) {
-    for (const t of params.transferencias) {
+  // Transferência: numa conta só, é entrada ou saída dela. No consolidado,
+  // as duas pontas se anulam — a não ser que uma conta ainda não tenha
+  // começado (a outra ponta está dentro do saldo inicial dela): aí sobra a
+  // diferença, como ajuste.
+  for (const t of params.transferencias) {
+    const v = c(t.valor);
+    if (params.contaId) {
       for (const [conta, sinal] of [[t.para_conta_id, 1], [t.de_conta_id, -1]] as const) {
-        if (valeNaConta(conta, t.dia)) realizado(t.dia, c(t.valor), sinal);
+        if (valeNaConta(conta, t.dia)) realizado(t.dia, v, sinal);
       }
+    } else {
+      const liquido = (valeNaConta(t.para_conta_id, t.dia) ? v : 0) - (valeNaConta(t.de_conta_id, t.dia) ? v : 0);
+      if (liquido !== 0) ajuste(t.dia, liquido);
     }
   }
 
@@ -164,6 +189,7 @@ export function montarFluxo(params: {
     saidas: number;
     entradas_previstas: number;
     saidas_previstas: number;
+    ajustes: number;
     saldo: number;
     menor_saldo: number;
     menor_saldo_dia: string;
@@ -180,19 +206,21 @@ export function montarFluxo(params: {
     const s = sai.get(dia) ?? 0;
     const ep = entraPrev.get(dia) ?? 0;
     const sp = saiPrev.get(dia) ?? 0;
-    saldo += e - s + ep - sp;
+    const aj = ajustes.get(dia) ?? 0;
+    saldo += e - s + ep - sp + aj;
     if (dia >= hoje && saldo < 0 && !primeiroNegativo) primeiroNegativo = { dia, saldo: r(saldo) };
     if (dia >= hoje && (!menor || saldo < menor.saldo)) menor = { dia, saldo };
     const k = chaveDoPeriodo(dia, params.agrupar);
     // Agrupado por semana ou mês, o pior dia e o primeiro déficit de dentro
     // do período continuam visíveis: o saldo do fim da semana esconde a
     // terça em que faltou.
-    const per = periodos.get(k) ?? { inicio: dia, fim: dia, entradas: 0, saidas: 0, entradas_previstas: 0, saidas_previstas: 0, saldo: 0, menor_saldo: saldo, menor_saldo_dia: dia, primeiro_negativo: null };
+    const per = periodos.get(k) ?? { inicio: dia, fim: dia, entradas: 0, saidas: 0, entradas_previstas: 0, saidas_previstas: 0, ajustes: 0, saldo: 0, menor_saldo: saldo, menor_saldo_dia: dia, primeiro_negativo: null };
     per.fim = dia;
     per.entradas += e;
     per.saidas += s;
     per.entradas_previstas += ep;
     per.saidas_previstas += sp;
+    per.ajustes += aj;
     per.saldo = saldo;
     if (saldo < per.menor_saldo) {
       per.menor_saldo = saldo;
@@ -214,6 +242,9 @@ export function montarFluxo(params: {
     // O que de fato está no banco hoje: só movimento realizado.
     saldo_realizado_hoje: r(realizadoHoje),
     ja_negativo: realizadoHoje < 0,
+    // Conta com saldo inicial marcado para depois de hoje: só conta a partir
+    // desse dia, e a tela avisa (é quase sempre data digitada errada).
+    contas_com_saldo_futuro: saldoFuturo,
     saldo_final: r(saldo),
     // O menor saldo daqui para frente (no período): é o dia de mais aperto.
     menor_saldo: menor ? { dia: menor.dia, saldo: r(menor.saldo) } : null,
@@ -229,6 +260,9 @@ export function montarFluxo(params: {
       saidas: r(p.saidas),
       entradas_previstas: r(p.entradas_previstas),
       saidas_previstas: r(p.saidas_previstas),
+      // Saldo inicial de conta e transferência sem a outra ponta: muda o
+      // saldo, não é entrada nem saída.
+      ajustes: r(p.ajustes),
       saldo: r(p.saldo),
       menor_saldo: r(p.menor_saldo),
       menor_saldo_dia: p.menor_saldo_dia,

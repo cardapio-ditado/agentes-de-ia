@@ -152,7 +152,9 @@ function formConta(corpo, ctx, c, voltar) {
   const agencia = el("input", { classe: "input", value: c?.agencia ?? "" });
   const numero = el("input", { classe: "input", value: c?.numero ?? "" });
   const saldo = el("input", { classe: "input", inputmode: "decimal", value: valorNoCampo(c?.saldo_inicial ?? 0) });
-  const saldoEm = el("input", { classe: "input", type: "date", value: c?.saldo_inicial_em ?? hojeNaCasa() });
+  // Saldo inicial é de um dia que já aconteceu. A data antiga gravada no
+  // futuro continua aparecendo (o servidor aceita enquanto não for mexida).
+  const saldoEm = el("input", { classe: "input", type: "date", value: c?.saldo_inicial_em ?? hojeNaCasa(), max: c?.saldo_inicial_em > hojeNaCasa() ? c.saldo_inicial_em : hojeNaCasa() });
   preencher(corpo, 
     el("div", { classe: "cabecalho-secao" }, [el("h2", { texto: c ? c.nome : "Novo banco ou caixa" }), botaoVoltar(voltar)]),
     el("section", { classe: "cartao pilha" }, [

@@ -3022,17 +3022,17 @@ async function roteasApi(
 
       // GET /financeiro/cadastros — contas (com saldo), categorias, formas, fornecedores
       if (metodo === "GET" && secao === "cadastros" && p.length === 4) {
-        return ok(res, await comErroDoFinanceiro(() => cadastrosDoFinanceiro(venue.id)));
+        return ok(res, await comErroDoFinanceiro(() => cadastrosDoFinanceiro(venue.id, fuso)));
       }
       // POST /financeiro/:cadastro · PUT|DELETE /financeiro/:cadastro/:id
       if (ehCadastro(secao)) {
         if (metodo === "POST" && p.length === 4) {
           const corpo = (await lerJson(req)) as Record<string, unknown>;
-          return ok(res, await comErroDoFinanceiro(() => salvarCadastro({ venueId: venue.id, qual: secao, campos: corpo })), 201);
+          return ok(res, await comErroDoFinanceiro(() => salvarCadastro({ venueId: venue.id, qual: secao, campos: corpo, timezone: fuso })), 201);
         }
         if (metodo === "PUT" && p.length === 5) {
           const corpo = (await lerJson(req)) as Record<string, unknown>;
-          return ok(res, await comErroDoFinanceiro(() => salvarCadastro({ venueId: venue.id, qual: secao, id: idValido(p[4]), campos: corpo })));
+          return ok(res, await comErroDoFinanceiro(() => salvarCadastro({ venueId: venue.id, qual: secao, id: idValido(p[4]), campos: corpo, timezone: fuso })));
         }
         if (metodo === "DELETE" && p.length === 5) {
           return ok(res, await comErroDoFinanceiro(() => arquivarCadastro({ venueId: venue.id, qual: secao, id: idValido(p[4]) })));

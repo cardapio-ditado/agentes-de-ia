@@ -400,6 +400,77 @@ test("A.1 C2: PDV vinculado diferente das vendas de fora — a conferir, com os 
   assert.match(x.aviso!, /R\$ 80\.000\) não batem com as vendas registradas \(R\$ 100\.000\)/);
 });
 
+test("A.1 C3: saldo inicial com data futura não entra no saldo de hoje", () => {
+  const f = montarFluxo({
+    contas: [
+      { id: "a", saldo_inicial: 2000, saldo_inicial_em: "2026-12-01" },
+      { id: "b", saldo_inicial: 10_000, saldo_inicial_em: "2026-12-23" },
+    ],
+    pagos: [],
+    abertos: [{ tipo: "pagar", conta_id: "a", vencimento: "2026-12-21", valor: 4000 }],
+    transferencias: [],
+    de: "2026-12-20",
+    ate: "2026-12-31",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+  assert.equal(f.saldo_realizado_hoje, 2000);
+  assert.deepEqual(f.primeiro_negativo, { dia: "2026-12-21", saldo: -2000 });
+});
+
+
+const contasC3 = [
+  { id: "a", saldo_inicial: 2000, saldo_inicial_em: "2026-12-01" },
+  { id: "b", saldo_inicial: 10_000, saldo_inicial_em: "2026-12-23" },
+];
+const fluxoC3 = (extra: Partial<Parameters<typeof montarFluxo>[0]> = {}) =>
+  montarFluxo({ contas: contasC3, pagos: [], abertos: [{ tipo: "pagar", conta_id: "a", vencimento: "2026-12-21", valor: 4000 }], transferencias: [], de: "2026-12-20", ate: "2026-12-31", hoje: "2026-12-20", agrupar: "dia", ...extra });
+
+test("A.1 C3: o saldo futuro entra no seu dia, como ajuste (não é receita), e é avisado", () => {
+  const f = fluxoC3();
+  const dia = (d: string) => f.periodos.find((p) => p.inicio === d)!;
+  assert.equal(dia("2026-12-23").ajustes, 10_000);
+  assert.equal(dia("2026-12-23").entradas, 0);
+  assert.equal(dia("2026-12-23").entradas_previstas, 0);
+  assert.equal(dia("2026-12-23").saldo, 8000);
+  assert.deepEqual(f.contas_com_saldo_futuro, [{ conta_id: "b", dia: "2026-12-23", valor: 10_000 }]);
+});
+
+test("A.1 C3: período histórico, anterior à abertura da conta B, não tem o saldo dela", () => {
+  const f = fluxoC3({ de: "2026-12-05", ate: "2026-12-10", abertos: [] });
+  assert.equal(f.saldo_inicial, 2000);
+  assert.equal(f.saldo_final, 2000);
+});
+
+test("A.1 C3: período futuro que passa da abertura da conta B leva o saldo dela uma vez", () => {
+  const f = fluxoC3({ de: "2026-12-24", ate: "2026-12-26" });
+  assert.equal(f.saldo_inicial, 2000 - 4000 + 10_000);
+  assert.equal(f.saldo_final, 8000);
+});
+
+test("A.1 C3: visão de uma conta só respeita a data dela", () => {
+  assert.equal(fluxoC3({ contaId: "b" }).saldo_realizado_hoje, 0);
+  assert.equal(fluxoC3({ contaId: "a" }).saldo_realizado_hoje, 2000);
+});
+
+test("A.1 C3: transferência entre contas com aberturas diferentes", () => {
+  // Em 21/12 a conta A manda R$ 500 para B, que só começa em 23/12 (a
+  // entrada em B já está dentro do saldo inicial dela).
+  const t = [{ de_conta_id: "a", para_conta_id: "b", valor: 500, dia: "2026-12-21" }];
+  const consolidado = fluxoC3({ abertos: [], transferencias: t });
+  const dia = (f: typeof consolidado, d: string) => f.periodos.find((p) => p.inicio === d)!;
+  // No consolidado, o dinheiro saiu de A e ainda não "existe" em B: −500, como ajuste.
+  assert.equal(dia(consolidado, "2026-12-21").ajustes, -500);
+  assert.equal(dia(consolidado, "2026-12-21").saidas, 0);
+  assert.equal(dia(consolidado, "2026-12-23").saldo, 1500 + 10_000);
+  // Na conta A, é saída normal; na conta B, a transferência anterior à abertura não conta.
+  assert.equal(dia(fluxoC3({ abertos: [], transferencias: t, contaId: "a" }), "2026-12-21").saidas, 500);
+  assert.equal(fluxoC3({ abertos: [], transferencias: t, contaId: "b" }).saldo_final, 10_000);
+  // Com as duas contas abertas, o consolidado não muda com a transferência.
+  const ambas = montarFluxo({ contas: [contasC3[0]!, { id: "b", saldo_inicial: 0, saldo_inicial_em: "2026-12-01" }], pagos: [], abertos: [], transferencias: t, de: "2026-12-20", ate: "2026-12-31", hoje: "2026-12-20", agrupar: "dia" });
+  assert.ok(ambas.periodos.every((p) => p.ajustes === 0 && p.saldo === 2000));
+});
+
 test("A.1 6: com vendas e outras receitas, todos os percentuais têm a mesma base (as vendas)", () => {
   const x = montarResultado([L("receber", "salao", 100_000), L("receber", "patrocinio", 20_000), L("pagar", "imp", 6_000), L("pagar", "bebidas", 30_000)], catsA3, { estado: "sem_dados", total: 0 });
   assert.equal(x.pct.vendas, 100);

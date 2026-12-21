@@ -64,6 +64,31 @@ const DIA_MS = 86_400_000;
 export const somarDias = (iso: string, dias: number) =>
   new Date(new Date(`${iso}T12:00:00Z`).getTime() + dias * DIA_MS).toISOString().slice(0, 10);
 
+/**
+ * Saldo inicial NOVO não pode ter data depois de hoje: é o saldo que o
+ * extrato mostra num dia que já aconteceu. A conta que já está gravada assim
+ * (dado antigo) continua salvando enquanto a data não for mexida — e o fluxo
+ * não depende desta trava: ele já conta cada saldo só a partir da sua data.
+ */
+export function dataDoSaldoAceita(dia: string, hoje: string, gravada: string | null): boolean {
+  return dia <= hoje || dia === gravada;
+}
+
+async function conferirDataDoSaldo(params: { venueId: string; id?: string | null; timezone?: string }, linha: Record<string, unknown>) {
+  const dia = linha.saldo_inicial_em;
+  if (typeof dia !== "string") return;
+  const hoje = hojeNaCasa(params.timezone ?? "America/Cuiaba");
+  if (dia <= hoje) return;
+  let gravada: string | null = null;
+  if (params.id) {
+    const { data } = await cliente().from("fin_contas").select("saldo_inicial_em").eq("venue_id", params.venueId).eq("id", params.id).maybeSingle();
+    gravada = data?.saldo_inicial_em ?? null;
+  }
+  if (dataDoSaldoAceita(dia, hoje, gravada)) return;
+  const [a, m, d] = hoje.split("-");
+  throw new ErroDoFinanceiro(400, `O dia do saldo inicial não pode ser depois de hoje (${d}/${m}/${a}). Use o saldo do extrato de hoje ou de um dia que já passou.`);
+}
+
 /** Mesmo dia N meses depois; 31/01 + 1 mês = 28/02 (ou 29), e não 03/03. */
 export function somarMeses(iso: string, meses: number): string {
   const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
@@ -208,19 +233,27 @@ export function saldosDasContas(
   contas: { id: string; saldo_inicial: number; saldo_inicial_em: string }[],
   pagos: Pick<Lancamento, "tipo" | "conta_id" | "pago_em" | "valor_pago" | "valor" | "situacao">[],
   transferencias: Transferencia[],
+  /**
+   * O saldo é o DESTE dia: saldo inicial com data depois dele ainda não
+   * vale, e o que foi marcado como pago para depois dele também não. Sem o
+   * dia, conta tudo (o comportamento antigo, para quem ainda chama assim).
+   */
+  hoje?: string,
 ): Record<string, number> {
   const saldo: Record<string, number> = {};
   const desde: Record<string, string> = {};
+  const vale = (dia: string) => !hoje || dia <= hoje;
   for (const c of contas) {
-    saldo[c.id] = centavos(Number(c.saldo_inicial) || 0);
+    saldo[c.id] = vale(c.saldo_inicial_em) ? centavos(Number(c.saldo_inicial) || 0) : 0;
     desde[c.id] = c.saldo_inicial_em;
   }
   for (const l of pagos) {
-    if (l.situacao !== "pago" || !l.conta_id || !(l.conta_id in saldo) || !l.pago_em || l.pago_em < desde[l.conta_id]!) continue;
+    if (l.situacao !== "pago" || !l.conta_id || !(l.conta_id in saldo) || !l.pago_em || l.pago_em < desde[l.conta_id]! || !vale(l.pago_em)) continue;
     const v = centavos(Number(l.valor_pago ?? l.valor));
     saldo[l.conta_id]! += l.tipo === "receber" ? v : -v;
   }
   for (const t of transferencias) {
+    if (!vale(t.dia)) continue;
     const v = centavos(Number(t.valor));
     if (t.de_conta_id in saldo && t.dia >= desde[t.de_conta_id]!) saldo[t.de_conta_id]! -= v;
     if (t.para_conta_id in saldo && t.dia >= desde[t.para_conta_id]!) saldo[t.para_conta_id]! += v;
@@ -228,7 +261,7 @@ export function saldosDasContas(
   return Object.fromEntries(Object.entries(saldo).map(([k, v]) => [k, reais(v)]));
 }
 
-export async function cadastrosDoFinanceiro(venueId: string) {
+export async function cadastrosDoFinanceiro(venueId: string, timezone = "America/Cuiaba") {
   await garantirPadroes(venueId);
   const [contas, categorias, formas, fornecedores, pagos, transf] = await Promise.all([
     cliente().from("fin_contas").select("*").eq("venue_id", venueId).order("ordem").order("nome"),
@@ -239,7 +272,7 @@ export async function cadastrosDoFinanceiro(venueId: string) {
     cliente().from("fin_transferencias").select("de_conta_id, para_conta_id, valor, dia").eq("venue_id", venueId).limit(10_000),
   ]);
   for (const r of [contas, categorias, formas, fornecedores, pagos, transf]) if (r.error) falhar("Falha ao abrir os cadastros", r.error.message);
-  const saldos = saldosDasContas(contas.data ?? [], pagos.data ?? [], transf.data ?? []);
+  const saldos = saldosDasContas(contas.data ?? [], pagos.data ?? [], transf.data ?? [], hojeNaCasa(timezone));
   return {
     contas: (contas.data ?? []).map((c: { id: string }) => ({ ...c, saldo: saldos[c.id] ?? 0 })),
     categorias: categorias.data ?? [],
@@ -334,9 +367,10 @@ const MONTAR: Record<Cadastro, (c: Record<string, unknown>) => Record<string, un
 };
 export const ehCadastro = (s: string): s is Cadastro => s in TABELA_DO_CADASTRO;
 
-export async function salvarCadastro(params: { venueId: string; qual: Cadastro; id?: string | null; campos: Record<string, unknown> }) {
+export async function salvarCadastro(params: { venueId: string; qual: Cadastro; id?: string | null; campos: Record<string, unknown>; timezone?: string }) {
   const linha = MONTAR[params.qual](params.campos);
   const tabela = TABELA_DO_CADASTRO[params.qual];
+  if (params.qual === "contas") await conferirDataDoSaldo(params, linha);
   if (params.qual === "categorias" && linha.pai_id) {
     // A subcategoria herda o tipo e o grupo do pai: "Energia" dentro de
     // "Ocupação" não pode cair em outra linha do resultado.
