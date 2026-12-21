@@ -1,7 +1,9 @@
 # Financeiro — Lote A (confiabilidade): relatório para revisão
 
-Branch local `financeiro-lote-a`, criada a partir de `ba58b15` (a referência do documento).
-**Sem push, sem deploy, sem mudança no banco.** Só leitura do esquema e contagens, para confirmar os formatos.
+Branch `financeiro-lote-a`, criada a partir de `ba58b15` (a referência do documento).
+**Sem merge, sem deploy de produção, sem mudança no banco.** No banco, só foram feitas leituras (esquema e contagens). A branch está no GitHub só para revisão; o envio gera apenas uma prévia da Vercel, protegida por login.
+
+O **lote A.1** (correções da revisão independente) está [no fim deste relatório](#lote-a1--correções-complementares-da-revisão-independente).
 
 | Commit | Tema |
 |---|---|
@@ -162,3 +164,145 @@ Também foram testados:
 - A branch de produção (`claude/ia-agents-github-supabase-jpt5ok`) não foi alterada. Basta não juntar `financeiro-lote-a`.
 - Depois de juntar, dá para desfazer por tema com `git revert <commit>`. A ordem segura é: `4667c0f`, `e9c7916`, `d929284`, `1d451dd`.
 - Não há migração nem dado para desfazer.
+
+---
+
+# Lote A.1 — correções complementares da revisão independente
+
+Mesma branch, commits em cima de `0e54c49`. Cada correção tem o próprio commit. Em todas, o teste que mostra o defeito foi escrito **antes** da correção e falhou com o código antigo.
+
+| Commit | Tema |
+|---|---|
+| `33bf833` | C1: sem venda identificada, nada vira base dos percentuais (inclui o ajuste 6) |
+| `f37e1e9` | C2: venda lançada à mão ao lado do PDV conciliado fica "a conferir" |
+| `c596352` | C3: o saldo inicial de cada conta vale a partir da data dele |
+| `ed852a0` | Ajuste 5: alerta do caixa da tela Hoje com teste próprio |
+| `119a5dd` | Ajustes 1 a 3: "Compras de mercadoria", prime cost estimado, pior dia no gráfico |
+| `d6f5d0f` | Ajuste 4: renomear categoria de receita não muda sem aviso se ela é venda |
+
+Diff do A.1: 11 arquivos, +460 / −60. Nenhuma migração e nenhum dado alterado.
+
+## Verificação, commit por commit
+
+Cada commit foi testado sozinho, numa cópia limpa da branch:
+
+| Commit | `npm test` | typecheck | lint |
+|---|---|---|---|
+| `0e54c49` (fim do lote A) | 1014, 0 falhas | 0 erros | 0 erros |
+| `33bf833` | 1016, 0 falhas | 0 erros | 0 erros |
+| `f37e1e9` | 1020, 0 falhas | 0 erros | 0 erros |
+| `c596352` | 1028, 0 falhas | 0 erros | 0 erros |
+| `ed852a0` | 1032, 0 falhas | 0 erros | 0 erros |
+| `119a5dd` | 1032, 0 falhas | 0 erros | 0 erros |
+| `d6f5d0f` | 1033, 0 falhas | 0 erros | 0 erros (230 avisos; eram 228) |
+
+`npm run build` também passou. Nenhum teste foi removido nem mudou de expectativa no A.1.
+
+## Antes e depois
+
+| Cenário (testes em `src/financeiroFluxo.test.ts`, blocos "A.1") | Antes | Depois |
+|---|---|---|
+| **C1.** R$ 500 de patrocínio, R$ 35.000 de mercadoria, nenhuma venda | `completo`; base dos percentuais R$ 500; compras = **7.000%** | resultado −R$ 34.500 (o valor continua); base `null`; **todos** os percentuais, prime cost, margem de contribuição e ponto de equilíbrio `null`; aviso "nenhuma receita do mês está classificada como venda" |
+| **C2.** PDV conciliado R$ 100.000 (igual às vendas registradas) + R$ 100.000 de venda lançada à mão | `completo`; receita R$ 200.000; compras 17,5%; resultado R$ 165.000 | `a_conferir`; receita R$ 200.000 continua aparecendo; resultado e percentuais `null`; aviso "…há mais R$ 100.000 em vendas lançadas à mão…" |
+| C2. Delivery lançado à mão + PDV conciliado | `completo` | `a_conferir` (não dá para saber se é outro canal ou a mesma venda) |
+| C2. PDV conciliado + patrocínio | `completo` | `completo`; patrocínio fora da base; compras 35% |
+| C2. PDV vinculado R$ 80.000, vendas registradas R$ 100.000 | `a_conferir` | `a_conferir`, e o aviso mostra os dois totais |
+| **C3.** Conta A com R$ 2.000 desde 01/12; conta B com R$ 10.000 em 23/12; hoje 20/12; R$ 4.000 a pagar em 21/12 | saldo realizado hoje **R$ 12.000**; nenhum dia negativo | saldo hoje **R$ 2.000**; negativo em 21/12 (−R$ 2.000); os R$ 10.000 entram em 23/12 como ajuste, e não como receita |
+| C3. Período histórico (05 a 10/12) | abertura R$ 12.000 | abertura R$ 2.000 (sem a conta B) |
+| C3. Período futuro (24 a 26/12) | — | abertura R$ 8.000 (a conta B entra uma vez) |
+| C3. Só a conta B | saldo hoje R$ 10.000 | saldo hoje R$ 0 |
+| C3. Transferência de R$ 500 de A para B em 21/12 | contada como movimento entre contas abertas | consolidado: −R$ 500 em 21/12, como ajuste (o dinheiro já está no saldo inicial de B); só A: saída normal; só B: a transferência anterior à abertura não conta |
+| `saldosDasContas` (cadastros, saldo de cada conta) | somava o saldo inicial futuro | soma só o que já vale hoje |
+
+### C1 — Receitas sem vendas
+- `montarResultado`: a base dos percentuais é a receita de **vendas**, e só quando o mês é conclusivo. Não há mais troca para a receita total quando faltam vendas.
+- "Outras receitas" (patrocínio, rendimento) nunca viram base.
+- Os valores em reais continuam todos na tela, no PDF e no gráfico. Ficam indisponíveis só os indicadores que dependem de venda.
+- O painel mostra "Indisponível: nenhuma venda identificada no mês" no prime cost e a mensagem no fim do DRE.
+
+### C2 — Possível faturamento em dobro
+- Com PDV vinculado, o mês só fica `completo` se:
+  - o PDV vinculado é igual às vendas registradas;
+  - **e** a receita de vendas no Financeiro é igual ao PDV vinculado.
+- Qualquer venda a mais, de qualquer canal, deixa o mês "a conferir".
+- Nada é apagado, juntado ou escondido. O aviso mostra quanto foi conciliado e quanto foi lançado à mão.
+- Patrocínio e outras receitas não deixam o mês pendente.
+
+### C3 — Saldo inicial com data futura
+- `montarFluxo`: o saldo inicial de cada conta entra **no dia do saldo** como `ajuste`.
+  - Não entra antes dessa data, nem como entrada ou receita.
+  - Os períodos ganharam o campo `ajustes`. A tabela, a dica do gráfico e o PDF mostram "saldo inicial / transferência".
+- O retorno tem `contas_com_saldo_futuro`. Com isso, o fluxo mostra a faixa "Banco B: saldo inicial de R$ 10.000,00 em 23/12, depois de hoje", com o botão "Corrigir".
+- Vale nas quatro visões: histórico, futuro, consolidado e uma conta só.
+- **Transferência** envolvendo uma conta que ainda não abriu: no consolidado, só a parte da conta já aberta conta, como ajuste. Com as duas contas abertas, o consolidado não muda, como antes.
+- `saldosDasContas` recebe `hoje` e ignora saldo inicial, pagamentos e transferências com data depois de hoje.
+- **Trava para dados novos:**
+  - o servidor recusa saldo inicial com data depois de hoje (no fuso da casa);
+  - a mensagem é "O dia do saldo inicial não pode ser depois de hoje (…)";
+  - o campo de data tem `max` = hoje.
+  - Conta antiga com data futura **continua salvando** enquanto a data não for trocada (`dataDoSaldoAceita`). Nenhum dado antigo foi alterado.
+  - **Evidência no banco (só leitura, 21/12):** de 2 contas, 1 tem data futura. É "Caixa da casa", do Miguelzin: saldo R$ 0,00, dia 21/12, criada em 20/12 às 21h25 no horário de Cuiabá. Como o valor é zero, não muda nenhum número, e ela continua editável.
+
+### Ajustes
+1. **"Compras de mercadoria"**: o rótulo ficou sem "(CMV)" no DRE, no PDF e no gráfico. A nota explica que é o que foi comprado no mês, não o consumo.
+2. **Prime cost estimado**:
+   - o card, o PDF e a coluna dos 6 meses passaram a dizer "estimado";
+   - o texto explica: "compras + pessoal sobre as vendas, não o prime cost real, que usa o consumo apurado pelo estoque";
+   - o selo de saúde continua, mas só quando o mês é conclusivo.
+3. **Pior dia no gráfico agrupado**:
+   - quando o menor saldo dentro da semana ou do mês fica abaixo do saldo de fechamento e é negativo, aparece um ponto vermelho com haste tracejada;
+   - a escala do gráfico inclui esse ponto.
+4. **Renomear categoria de receita**:
+   - se o novo nome muda a natureza (passa a começar com "Venda", ou deixa de começar), o servidor responde 409;
+   - a mensagem é "…passa a contar como VENDA… Confirme para salvar.";
+   - a tela pede confirmação e só reenvia com `confirmar_natureza`.
+   - Sem mudança de natureza, salva como antes.
+   - A solução estrutural fica proposta para o lote C (abaixo).
+5. **Alerta da tela Hoje**: `pendenciaDoCaixa` foi exportada e tem 4 testes (`src/hoje.caixa.test.ts`):
+   - título, frase com valor e data, destino `fin-fluxo` e urgência (até 7 dias);
+   - déficit distante, que não é urgente;
+   - caixa já negativo;
+   - sem déficit.
+6. **Mesma base para todos os percentuais**: com vendas e outras receitas, tudo é sobre as vendas. Exemplo: vendas 100%, outras receitas 20%, receitas 120%, receita líquida 114%, compras 30%.
+   - O DRE mostra as linhas "Vendas" e "Outras receitas" separadas quando há outras receitas.
+   - A coluna se chama "% da venda".
+
+## Proposta para o lote C (não implementada)
+
+- **Natureza da receita como dado, não como nome.** Hoje, "é venda" é deduzido do nome da categoria de cima (começa com "Venda"). Proposta:
+  - coluna `natureza` (`vendas` | `outras_receitas`) em `fin_categorias`;
+  - preencher a partir do nome atual;
+  - escolha explícita na tela ao criar a categoria;
+  - renomear passa a não mudar nada.
+  - É uma mudança de banco, então depende de autorização.
+- **Fonte única das vendas.** Hoje nada cria receita a partir do PDV (`origem = 'pdv'` não aparece em nenhum lançamento do banco). Enquanto não existir esse vínculo, casa com Zig **e** receita lançada à mão fica "a conferir", como já estava no lote A.
+
+## Onde discordo ou fiz diferente no A.1 (para decidir)
+
+1. **Saldo inicial futuro: aviso e trava, sem apagar.** O documento sugeria considerar bloquear. Bloqueei só o que é novo. O dado antigo entra no dia dele e gera a faixa de aviso, porque reescrever a data seria mexer em dado histórico.
+2. **Prime cost: mantive o selo de saúde** (quando o mês é conclusivo), mas com o nome "estimado" em todos os lugares. Alternativa: tirar o selo até existir o prime cost pelo consumo.
+3. **Casa sem categoria "Venda…"** perde os percentuais e o ponto de equilíbrio (fica "indisponível") até classificar as receitas. É a consequência direta da C1. A mensagem diz o que fazer.
+   - Hoje, no banco, nenhuma casa tem receita lançada no Financeiro, então ninguém perde nada que já via.
+4. **Transferência para conta que ainda não abriu**, no consolidado, entra como ajuste. A alternativa seria recusar a transferência, mas isso mexeria em regra de gravação.
+
+## Verificação de tela do A.1 (dados sintéticos)
+
+- Telas conferidas no computador (1366 px), no celular (390 px) e nos PDFs, sem erros no console:
+  - painel com mês só de patrocínio;
+  - fluxo por semana com a conta B abrindo em 23/12;
+  - fluxo de período futuro;
+  - formulário de conta.
+- Nas fotos aparecem:
+  - a faixa do saldo futuro;
+  - o ponto vermelho do pior dia na semana de 21 a 27/12;
+  - "Prime cost estimado — Indisponível";
+  - a linha "Outras receitas" no DRE.
+
+**Pendente (sem ambiente):**
+- banco real, de ponta a ponta;
+- impressão real em PDF;
+- navegadores diferentes do Chromium.
+
+## Como reverter o A.1
+
+Basta não juntar a branch. Depois de juntar, dá para desfazer com `git revert` na ordem `d6f5d0f`, `119a5dd`, `ed852a0`, `c596352`, `f37e1e9`, `33bf833`. Não há migração.
