@@ -211,6 +211,26 @@ async function talvez<T>(nome: string, acao: () => Promise<T>): Promise<T | null
   }
 }
 
+/**
+ * A pendência do caixa na tela Hoje, a partir do aviso do fluxo
+ * (avisoDoCaixa): a mesma frase do painel. Urgente quando o caixa já está
+ * negativo ou quando a falta prevista é em até 7 dias.
+ */
+export function pendenciaDoCaixa(
+  aviso: { tipo: "ja_negativo" | "previsao"; dia: string; titulo: string } | null,
+  dia: string,
+): Pendencia {
+  return {
+    id: "caixa-negativo",
+    modulo: "financeiro",
+    titulo: aviso?.tipo === "ja_negativo" ? "O caixa está negativo" : "O caixa pode ficar negativo",
+    quantidade: aviso ? 1 : 0,
+    detalhe: aviso ? aviso.titulo : "",
+    destino: "fin-fluxo",
+    urgente: Boolean(aviso && (aviso.tipo === "ja_negativo" || aviso.dia <= somarDiasIso(dia, 7))),
+  };
+}
+
 export async function hojeDaCasa(params: {
   venue: { id: string; slug: string; name: string; timezone: string; settings: Json | null };
   /** A casa contratou e esta pessoa pode abrir? */
@@ -440,18 +460,7 @@ export async function hojeDaCasa(params: {
   pendencia("financeiro", "caixa", async () => {
     const { fluxoDeCaixa } = await import("./financeiroFluxo.js");
     const f = await fluxoDeCaixa({ venueId: venue.id, timezone: fuso, de: dia, ate: somarDiasIso(dia!, 30) });
-    // A mesma frase do painel: o que pode faltar (previsão) ou o que já
-    // faltou (realizado), e o que há para cobrar — que não entrou na conta.
-    const aviso = f.aviso;
-    return {
-      id: "caixa-negativo",
-      modulo: "financeiro",
-      titulo: aviso?.tipo === "ja_negativo" ? "O caixa está negativo" : "O caixa pode ficar negativo",
-      quantidade: aviso ? 1 : 0,
-      detalhe: aviso ? aviso.titulo : "",
-      destino: "fin-fluxo",
-      urgente: Boolean(aviso && (aviso.tipo === "ja_negativo" || aviso.dia <= somarDiasIso(dia!, 7))),
-    };
+    return pendenciaDoCaixa(f.aviso, dia!);
   });
 
   pendencia("rh", "rh", async () => ({
