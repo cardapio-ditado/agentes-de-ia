@@ -410,9 +410,11 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
   else situacao = "a_conferir";
   const conclusivo = situacao === "completo";
 
-  // A base dos percentuais é a VENDA (não o patrocínio); sem venda
-  // separada, a receita inteira, como antes.
-  const base = conclusivo ? (receitaDeVendas > 0 ? receitaDeVendas : receita) : 0;
+  // A base dos percentuais é SÓ a venda. Patrocínio, rendimento e outras
+  // receitas entram no resultado, nunca no denominador: R$ 500 de patrocínio
+  // como base fazia R$ 35.000 de compras virarem 7.000%. Sem venda
+  // identificada, os indicadores que dependem dela ficam indisponíveis.
+  const base = conclusivo && receitaDeVendas > 0 ? receitaDeVendas : 0;
   const pct = (v: number) => (base > 0 ? Math.round((v / base) * 1000) / 10 : null);
   const receitaLiquida = receita - g("deducao");
   const margemBruta = receitaLiquida - g("cmv");
@@ -433,10 +435,19 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
     situacao,
     conclusivo,
     aviso: avisoDoResultado(situacao, vendasDeFora, receita, outrasReceitas),
+    // Resultado completo, mas sem venda identificada: os valores valem, os
+    // percentuais sobre vendas não existem.
+    indicadores_de_vendas: base > 0,
+    aviso_dos_indicadores:
+      conclusivo && base === 0 && (receita !== 0 || GRUPOS.some((x) => x.id !== "receita" && g(x.id) !== 0))
+        ? outrasReceitas > 0
+          ? `Nenhuma receita do mês está classificada como venda (há ${reaisInteiros(outrasReceitas)} em outras receitas). Os percentuais sobre vendas e o ponto de equilíbrio ficam indisponíveis até as vendas serem lançadas numa categoria dentro de "Vendas".`
+          : `Nenhuma venda lançada no mês. Os percentuais sobre vendas e o ponto de equilíbrio ficam indisponíveis.`
+        : null,
     vendas_externas: { estado: externas.estado, total: r(vendasDeFora), origens: externas.origens ?? [] },
     receita_de_vendas: r(receitaDeVendas),
     outras_receitas: r(outrasReceitas),
-    base_dos_percentuais: base > 0 ? (receitaDeVendas > 0 ? "vendas" : "receita") : null,
+    base_dos_percentuais: base > 0 ? ("vendas" as const) : null,
     receita: r(receita),
     deducoes: r(g("deducao")),
     receita_liquida: seConclusivo(receitaLiquida),
@@ -447,6 +458,12 @@ export function montarResultado(lancamentos: LancamentoDoResultado[], categorias
     resultado_operacional: seConclusivo(resultadoOperacional),
     resultado_final: seConclusivo(resultadoFinal),
     pct: {
+      // Tudo sobre a MESMA base (as vendas): a receita total pode passar de
+      // 100% quando há patrocínio, e é isso que deixa as linhas comparáveis.
+      vendas: pct(receitaDeVendas),
+      outras_receitas: pct(outrasReceitas),
+      receita: pct(receita),
+      receita_liquida: pct(receitaLiquida),
       // Hoje a única fonte de custo de mercadoria são as COMPRAS lançadas:
       // é "compras sobre vendas", não o consumo real (o estoque não entra).
       cmv: pct(g("cmv")),

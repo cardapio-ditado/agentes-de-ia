@@ -105,9 +105,14 @@ export async function painelFinanceiro(raiz, ctx) {
       ]);
     const L = Object.fromEntries(r.linhas.map((l) => [l.grupo, l]));
     const dre = el("div", { classe: "dre" }, [
-      linhaDre("Receitas", r.receita, conclusivo && r.receita ? 100 : null),
+      // Com outras receitas (patrocínio), vendas e o resto aparecem
+      // separados; todos os % são sobre as vendas, a mesma base das despesas.
+      ...(r.outras_receitas
+        ? [linhaDre("Vendas", r.receita_de_vendas, r.pct.vendas), linhaDre("Outras receitas (patrocínio, rendimento…)", r.outras_receitas, r.pct.outras_receitas)]
+        : []),
+      linhaDre("Receitas", r.receita, r.pct.receita, { forte: Boolean(r.outras_receitas) }),
       L.deducao.valor ? linhaDre(L.deducao.nome, L.deducao.valor, L.deducao.pct, { menos: true }) : null,
-      linhaDre("Receita líquida", r.receita_liquida, conclusivo && r.receita ? Math.round((r.receita_liquida / r.receita) * 1000) / 10 : null, { forte: true }),
+      linhaDre("Receita líquida", r.receita_liquida, r.pct.receita_liquida, { forte: true }),
       linhaDre("Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct, { menos: true }),
       linhaDre("Margem bruta", r.margem_bruta, null, { forte: true }),
       ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linhaDre(L[g].nome, L[g].valor, L[g].pct, { menos: true })),
@@ -144,8 +149,9 @@ export async function painelFinanceiro(raiz, ctx) {
           ]),
           dre,
           conclusivo && r.outras_receitas > 0 && r.base_dos_percentuais === "vendas"
-            ? el("p", { classe: "muted", style: "margin:0", texto: `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas, como patrocínio (${dinheiro(r.outras_receitas)}), ficam fora da base.` })
+            ? el("p", { classe: "muted", style: "margin:0", texto: `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas, como patrocínio (${dinheiro(r.outras_receitas)}), entram no resultado mas não na base.` })
             : null,
+          r.aviso_dos_indicadores ? el("p", { classe: "texto-alerta", style: "margin:0", texto: r.aviso_dos_indicadores }) : null,
           r.sem_categoria.quantidade ? el("p", { classe: "texto-alerta", style: "margin:0", texto: `${r.sem_categoria.quantidade} conta(s) sem categoria (${dinheiro(r.sem_categoria.valor)}): estão em "Outros".` }) : null,
         ]),
         el("div", { classe: "pilha" }, [
@@ -237,9 +243,10 @@ export async function painelFinanceiro(raiz, ctx) {
           titulo: "Resultado (competência)",
           colunas: [{ rotulo: "" }, { rotulo: "Valor", num: true }, { rotulo: "% da venda", num: true }],
           linhas: [
-            linha("Receitas", r.receita, conclusivo && r.receita ? 100 : null),
+            ...(r.outras_receitas ? [linha("Vendas", r.receita_de_vendas, r.pct.vendas), linha("Outras receitas", r.outras_receitas, r.pct.outras_receitas)] : []),
+            linha("Receitas", r.receita, r.pct.receita),
             linha(`(−) ${L.deducao.nome}`, L.deducao.valor, L.deducao.pct),
-            linha("= Receita líquida", r.receita_liquida, null, true),
+            linha("= Receita líquida", r.receita_liquida, r.pct.receita_liquida, true),
             linha("(−) Compras de mercadoria (CMV)", L.cmv.valor, L.cmv.pct),
             linha("= Margem bruta", r.margem_bruta, null, true),
             ...["pessoal", "ocupacao", "operacao", "administrativo", "marketing"].map((g) => linha(`(−) ${L[g].nome}`, L[g].valor, L[g].pct)),
@@ -249,6 +256,7 @@ export async function painelFinanceiro(raiz, ctx) {
           ],
           nota: [
             r.aviso,
+            r.aviso_dos_indicadores,
             conclusivo && r.base_dos_percentuais === "vendas" && r.outras_receitas > 0 ? `Percentuais sobre as vendas (${dinheiro(r.receita_de_vendas)}); outras receitas fora da base.` : null,
             "Mercadoria = compras do mês, não o consumo real.",
           ].filter(Boolean).join(" "),

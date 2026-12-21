@@ -153,3 +153,4 @@ test("A1: taxa de cartão é percentual e saldo inicial aceita negativo", () => 
   assert.equal(montarConta({ nome: "Itaú", saldo_inicial: "1.200" }).saldo_inicial, 1200);
   assert.throws(() => montarConta({ nome: "Itaú", saldo_inicial: "1.2.00" }), /Saldo inicial: confira o valor/);
 });
+

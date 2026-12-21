@@ -348,3 +348,30 @@ test("A2: banco escolhido — transferência entra e a conta dos outros não", (
   assert.equal(f.a_cobrar, 0);
   assert.equal(f.saldo_realizado_hoje, 2050);
 });
+
+// ============================================================
+// A.1 — cenários da revisão independente (reproduzidos antes da correção)
+// ============================================================
+
+test("A.1 C1: sem vendas identificadas, patrocínio não vira base (nada de 7.000%)", () => {
+  const x = montarResultado([L("receber", "patrocinio", 500), L("pagar", "bebidas", 35_000)], catsA3, { estado: "sem_dados", total: 0 });
+  // Os valores absolutos continuam: o resultado financeiro existe.
+  assert.equal(x.receita, 500);
+  assert.equal(x.resultado_final, -34_500);
+  // Os indicadores que dependem de vendas ficam indisponíveis.
+  assert.equal(x.pct.compras_sobre_vendas, null);
+  assert.equal(x.pct.prime_cost, null);
+  assert.equal(x.ponto_de_equilibrio, null);
+  assert.equal(x.margem_de_contribuicao, null);
+  assert.ok(x.linhas.every((l) => l.pct === null));
+  assert.equal(x.base_dos_percentuais, null);
+});
+
+test("A.1 6: com vendas e outras receitas, todos os percentuais têm a mesma base (as vendas)", () => {
+  const x = montarResultado([L("receber", "salao", 100_000), L("receber", "patrocinio", 20_000), L("pagar", "imp", 6_000), L("pagar", "bebidas", 30_000)], catsA3, { estado: "sem_dados", total: 0 });
+  assert.equal(x.pct.vendas, 100);
+  assert.equal(x.pct.outras_receitas, 20);
+  assert.equal(x.pct.receita, 120);
+  assert.equal(x.pct.receita_liquida, 114);
+  assert.equal(x.pct.compras_sobre_vendas, 30);
+});
