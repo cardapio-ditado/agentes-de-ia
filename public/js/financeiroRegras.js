@@ -14,3 +14,18 @@ export function dicaDeAbertura(conta, dia) {
   if (!conta?.saldo_inicial_em || !dia || dia >= conta.saldo_inicial_em) return null;
   return `${conta.nome} começa em ${diaMes(conta.saldo_inicial_em)} (dia do saldo inicial). Um movimento em ${diaMes(dia)} não entra no saldo dela: troque a conta ou corrija o dia do saldo inicial em Cadastros do financeiro.`;
 }
+
+/**
+ * As linhas da tabela do fluxo — a MESMA regra na tela e no PDF. Por dia,
+ * só os dias com algum movimento, incluindo os que só têm ajuste (saldo
+ * inicial de uma conta ou transferência para conta que ainda não começou);
+ * agrupado por semana ou mês, todos os períodos.
+ */
+export function periodosComMovimento(x) {
+  return x.periodos.filter((p) => x.agrupar !== "dia" || p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || p.ajustes);
+}
+
+/** O que explica a linha de ajuste, na tabela e no PDF. */
+export function rotuloDoAjuste(valor, dinheiro) {
+  return valor ? `saldo inicial / transferência: ${dinheiro(valor)}` : "";
+}

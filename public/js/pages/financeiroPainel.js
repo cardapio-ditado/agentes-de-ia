@@ -2,6 +2,7 @@ import { get } from "../api.js";
 import { ICONES, comIcone, dinheiro, el, esqueleto, estadoDeErro, etiqueta, faixaDeAviso, hojeNaCasa, indicador, preencher, tabelaDeDados, vazio } from "../ui.js";
 import { botaoDePdf, dataBr, imprimirRelatorio } from "../relatorio.js";
 import { graficoDeResultado, graficoDeSaldo, reaisCurtos } from "./financeiroGraficos.js";
+import { periodosComMovimento, rotuloDoAjuste } from "../financeiroRegras.js";
 
 /**
  * Financeiro — o painel (sobrou quanto este mês?) e o fluxo de caixa (vai
@@ -434,7 +435,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
      * lado de fora. Por semana ou por mês, a lista já é curta e vai direto.
      */
     function tabelaDoFluxo() {
-      const comMovimento = x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || p.ajustes || x.agrupar !== "dia");
+      const comMovimento = periodosComMovimento(x);
       const ehHoje = (p) => p.inicio <= x.hoje && p.fim >= x.hoje;
       const ouTraco = (v) => (v ? dinheiro(v) : null);
       // Agrupado, o período mostra também o pior dia de dentro dele: o saldo
@@ -443,7 +444,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
       const linhaDo = (p) => ({
         classe: p.menor_saldo < 0 ? "linha-perigo" : ehHoje(p) ? "linha-atencao" : null,
         celulas: [
-          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}${p.ajustes ? ` · saldo inicial / transferência: ${dinheiro(p.ajustes)}` : ""}${piorDentro(p)}`,
+          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}${p.ajustes ? ` · ${rotuloDoAjuste(p.ajustes, dinheiro)}` : ""}${piorDentro(p)}`,
           ouTraco(p.entradas),
           ouTraco(p.entradas_previstas),
           ouTraco(p.saidas),
@@ -527,11 +528,14 @@ export async function fluxoDeCaixa(raiz, ctx) {
       secoes: [
         {
           colunas: [{ rotulo: "Período" }, { rotulo: "Entrou", num: true }, { rotulo: "Vai entrar", num: true }, { rotulo: "Saiu", num: true }, { rotulo: "Vai sair", num: true }, { rotulo: "Saldo", num: true }],
-          linhas: x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || x.agrupar !== "dia").map((p) => ({ destaque: p.menor_saldo < 0, celulas: [`${rotuloDoPeriodo(p)}${x.agrupar !== "dia" && p.menor_saldo < 0 ? ` (pior dia ${dataBr(p.menor_saldo_dia).slice(0, 5)}: ${dinheiro(p.menor_saldo)})` : ""}`, dinheiro(p.entradas), dinheiro(p.entradas_previstas), dinheiro(p.saidas), dinheiro(p.saidas_previstas), dinheiro(p.saldo)] })),
+          // Mesmas linhas da tela: o dia que só tem ajuste (saldo inicial,
+          // transferência para conta que ainda não começou) também sai.
+          linhas: periodosComMovimento(x).map((p) => ({ destaque: p.menor_saldo < 0, celulas: [`${rotuloDoPeriodo(p)}${p.ajustes ? ` · ${rotuloDoAjuste(p.ajustes, dinheiro)}` : ""}${x.agrupar !== "dia" && p.menor_saldo < 0 ? ` (pior dia ${dataBr(p.menor_saldo_dia).slice(0, 5)}: ${dinheiro(p.menor_saldo)})` : ""}`, dinheiro(p.entradas), dinheiro(p.entradas_previstas), dinheiro(p.saidas), dinheiro(p.saidas_previstas), dinheiro(p.saldo)] })),
           nota: [
             x.atrasado_pagar ? `A pagar vencido (${dinheiro(x.atrasado_pagar)}) está contado para hoje.` : null,
             x.a_cobrar ? `A receber vencido (${dinheiro(x.a_cobrar)}) NÃO está na previsão: é o que há para cobrar.` : null,
             x.abertura_prevista ? `O saldo do início é previsto (hoje, realizado: ${dinheiro(x.saldo_realizado_hoje)}).` : null,
+            x.periodos.some((p) => p.ajustes) ? "\"Saldo inicial / transferência\" é o saldo de uma conta entrando no dia em que ela começa (ou a transferência para uma conta que ainda não começou): muda o saldo, mas não é entrada nem saída." : null,
             "Recebimentos futuros estão na data combinada: são previsão, não garantia.",
           ].filter(Boolean).join(" "),
         },

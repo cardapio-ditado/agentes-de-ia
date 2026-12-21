@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { contaPadraoDoCaixa, comDataDoSaldo, movimentosAntesDaAbertura, mensagemAntesDaAbertura } from "./financeiro.js";
 import { montarFluxo } from "./financeiroFluxo.js";
 // Módulo do navegador (sem DOM): o que a tela usa.
-import { dicaDeAbertura } from "../public/js/financeiroRegras.js";
+import { dicaDeAbertura, periodosComMovimento } from "../public/js/financeiroRegras.js";
 
 // ============================================================
 // Lote A.2 — data operacional e saldo inicial
@@ -107,5 +107,29 @@ test("A.2 3: o aviso conta o que já foi lançado antes da abertura e ficou fora
   assert.deepEqual(f.contas_com_saldo_futuro[0]!.antes_da_abertura, { quantidade: 1, valor: -350 });
   // E o número continua sem mexer: nada é corrigido sozinho.
   assert.equal(f.saldo_realizado_hoje, 0);
+});
+
+
+test("A.2 4: PDF e tabela usam as mesmas linhas — dia só com ajuste aparece", () => {
+  const f = montarFluxo({
+    contas: [
+      { id: "a", saldo_inicial: 2000, saldo_inicial_em: "2026-12-01" },
+      { id: "b", saldo_inicial: 10_000, saldo_inicial_em: "2026-12-23" },
+    ],
+    pagos: [],
+    abertos: [],
+    transferencias: [{ de_conta_id: "a", para_conta_id: "b", valor: 500, dia: "2026-12-21" }],
+    de: "2026-12-20",
+    ate: "2026-12-31",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+  const dias = periodosComMovimento(f).map((p: { inicio: string }) => p.inicio);
+  assert.deepEqual(dias, ["2026-12-21", "2026-12-23"]);
+});
+
+test("A.2 4: agrupado mostra todos os períodos, como antes", () => {
+  const x = { agrupar: "semana", periodos: [{ inicio: "a", entradas: 0, saidas: 0, entradas_previstas: 0, saidas_previstas: 0, ajustes: 0 }] };
+  assert.equal(periodosComMovimento(x).length, 1);
 });
 
