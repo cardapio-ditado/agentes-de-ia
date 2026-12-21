@@ -22,13 +22,22 @@ function seloDoPrimeCost(v) {
   return etiqueta("alto", "etiqueta-perigo");
 }
 
-function avisoDeNegativo(neg, comAtalho = false) {
-  if (!neg) return null;
+/**
+ * O aviso do caixa vem pronto do servidor (avisoDoCaixa): "já está negativo"
+ * é fato; "podem faltar" é previsão. Os atalhos levam às contas envolvidas.
+ */
+function avisoDoCaixa(aviso, { noPainel = false } = {}) {
+  if (!aviso) return null;
+  const atalhos = el("div", { classe: "linha-campos", style: "gap:6px;flex-wrap:wrap" }, [
+    noPainel ? el("a", { classe: "btn btn-peq", href: "#fin-fluxo", texto: "Ver o fluxo de caixa" }) : null,
+    el("a", { classe: "btn btn-peq", href: "#fin-pagar", texto: "Contas a pagar" }),
+    aviso.a_cobrar > 0 ? el("a", { classe: "btn btn-peq", href: "#fin-receber", texto: "O que cobrar" }) : null,
+  ]);
   return faixaDeAviso({
-    tom: "perigo",
-    titulo: `Em ${dataBr(neg.dia)} o caixa fica negativo: ${dinheiro(neg.saldo)}.`,
-    detalhe: "Pelo que vence e pelo que está para entrar. Dá tempo de antecipar um recebimento, segurar uma compra ou negociar a data com o fornecedor.",
-    acao: comAtalho ? el("a", { classe: "btn btn-peq", href: "#fin-fluxo", texto: "Ver o fluxo de caixa" }) : null,
+    tom: aviso.tipo === "ja_negativo" ? "perigo" : "alerta",
+    titulo: aviso.titulo,
+    detalhe: aviso.tipo === "previsao" ? `${aviso.detalhe} Dá tempo de antecipar um recebimento, segurar uma compra ou negociar a data com o fornecedor.` : aviso.detalhe,
+    acao: atalhos,
   });
 }
 
@@ -94,12 +103,12 @@ export async function painelFinanceiro(raiz, ctx) {
       semDados
         ? vazio("O painel acende quando a casa lança as contas", "Cadastre os bancos com o saldo de hoje e lance as contas do mês em Contas a pagar e a receber.")
         : null,
-      avisoDeNegativo(p.primeiro_negativo, true),
+      avisoDoCaixa(p.aviso_do_caixa, { noPainel: true }),
       el("div", { classe: "grade" }, [
-        indicador({ rotulo: "Saldo hoje", valor: dinheiro(p.saldo_hoje), nota: "somando bancos e caixas", iconePath: ICONES.banco, cor: "areia", tom: p.saldo_hoje < 0 ? "perigo" : undefined }),
-        indicador({ rotulo: "Saldo em 30 dias", valor: dinheiro(p.saldo_em_30_dias), nota: p.menor_saldo_30_dias ? `pior dia: ${dataBr(p.menor_saldo_30_dias.dia).slice(0, 5)} (${reaisCurtos(p.menor_saldo_30_dias.saldo)})` : "previsto", iconePath: ICONES.calendario, cor: "musgo", tom: p.saldo_em_30_dias < 0 ? "perigo" : undefined }),
+        indicador({ rotulo: "Saldo hoje", valor: dinheiro(p.saldo_hoje), nota: "realizado, somando bancos e caixas", iconePath: ICONES.banco, cor: "areia", tom: p.saldo_hoje < 0 ? "perigo" : undefined }),
+        indicador({ rotulo: "Previsão em 30 dias", valor: dinheiro(p.saldo_em_30_dias), nota: p.menor_saldo_30_dias ? `pior dia: ${dataBr(p.menor_saldo_30_dias.dia).slice(0, 5)} (${reaisCurtos(p.menor_saldo_30_dias.saldo)})` : "pelos vencimentos", iconePath: ICONES.calendario, cor: "musgo", tom: p.saldo_em_30_dias < 0 ? "perigo" : undefined }),
         indicador({ rotulo: "A pagar em 7 dias", valor: dinheiro(pagar7), nota: p.a_vencer.pagar.atrasado ? `+ ${dinheiro(p.a_vencer.pagar.atrasado)} atrasado` : "nada atrasado", iconePath: ICONES.saida_dinheiro, cor: "marca", tom: p.a_vencer.pagar.atrasado > 0 ? "alerta" : undefined }),
-        indicador({ rotulo: "A receber em 7 dias", valor: dinheiro(p.a_vencer.receber.hoje + p.a_vencer.receber.proximos_7), nota: p.a_vencer.receber.atrasado ? `+ ${dinheiro(p.a_vencer.receber.atrasado)} atrasado para cobrar` : "previsto", iconePath: ICONES.entrada_dinheiro, cor: "pinho" }),
+        indicador({ rotulo: "A receber em 7 dias", valor: dinheiro(p.a_vencer.receber.hoje + p.a_vencer.receber.proximos_7), nota: p.a_vencer.receber.atrasado ? `${dinheiro(p.a_vencer.receber.atrasado)} atrasado para cobrar, fora da previsão` : "previsto, não garantido", iconePath: ICONES.entrada_dinheiro, cor: "pinho" }),
       ]),
       el("div", { classe: "grade grade-2 fin-colunas" }, [
         el("section", { classe: "cartao pilha" }, [
@@ -203,9 +212,10 @@ export async function painelFinanceiro(raiz, ctx) {
         {
           titulo: "Caixa",
           pares: [
-            ["Saldo hoje", dinheiro(p.saldo_hoje)],
+            ["Saldo hoje (realizado)", dinheiro(p.saldo_hoje)],
             ["Saldo previsto em 30 dias", dinheiro(p.saldo_em_30_dias)],
-            ["A pagar atrasado", dinheiro(p.a_vencer.pagar.atrasado)],
+            ["A pagar atrasado (contado para hoje na previsão)", dinheiro(p.a_vencer.pagar.atrasado)],
+            ["A receber atrasado (fora da previsão, a cobrar)", dinheiro(p.a_vencer.receber.atrasado)],
             ["A pagar nos próximos 30 dias", dinheiro(p.a_vencer.pagar.hoje + p.a_vencer.pagar.proximos_30)],
             ["A receber nos próximos 30 dias", dinheiro(p.a_vencer.receber.hoje + p.a_vencer.receber.proximos_30)],
           ],
@@ -305,10 +315,18 @@ export async function fluxoDeCaixa(raiz, ctx) {
           conta,
         ]),
       ]),
-      avisoDeNegativo(x.primeiro_negativo),
+      avisoDoCaixa(x.aviso),
       el("div", { classe: "grade" }, [
-        indicador({ rotulo: `Saldo em ${dataBr(x.de).slice(0, 5)}`, valor: dinheiro(x.saldo_inicial), nota: "no começo do período", iconePath: ICONES.banco, cor: "areia", tom: x.saldo_inicial < 0 ? "perigo" : undefined }),
-        indicador({ rotulo: "Entradas", valor: dinheiro(Math.round(tot.e * 100) / 100), nota: x.atrasado_receber ? `inclui ${dinheiro(x.atrasado_receber)} atrasado para receber` : "realizadas + previstas", iconePath: ICONES.entrada_dinheiro, cor: "pinho" }),
+        indicador({
+          rotulo: `Saldo em ${dataBr(x.de).slice(0, 5)}`,
+          valor: dinheiro(x.saldo_inicial),
+          // Período que começa depois de hoje abre com previsão, não com o banco.
+          nota: x.abertura_prevista ? `previsto · hoje, realizado: ${reaisCurtos(x.saldo_realizado_hoje)}` : "realizado, no começo do período",
+          iconePath: ICONES.banco,
+          cor: "areia",
+          tom: x.saldo_inicial < 0 ? "perigo" : undefined,
+        }),
+        indicador({ rotulo: "Entradas", valor: dinheiro(Math.round(tot.e * 100) / 100), nota: x.a_cobrar ? `fora daqui: ${dinheiro(x.a_cobrar)} atrasado para cobrar` : "realizadas + previstas", iconePath: ICONES.entrada_dinheiro, cor: "pinho" }),
         indicador({ rotulo: "Saídas", valor: dinheiro(Math.round(tot.s * 100) / 100), nota: x.atrasado_pagar ? `inclui ${dinheiro(x.atrasado_pagar)} atrasado, contado para hoje` : "realizadas + previstas", iconePath: ICONES.saida_dinheiro, cor: "marca" }),
         indicador({ rotulo: `Saldo em ${dataBr(x.ate).slice(0, 5)}`, valor: dinheiro(x.saldo_final), nota: x.menor_saldo ? `pior dia: ${dataBr(x.menor_saldo.dia).slice(0, 5)} (${reaisCurtos(x.menor_saldo.saldo)})` : "no fim do período", iconePath: ICONES.calendario, cor: "musgo", tom: x.saldo_final < 0 ? "perigo" : undefined }),
       ]),
@@ -330,10 +348,13 @@ export async function fluxoDeCaixa(raiz, ctx) {
       const comMovimento = x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || x.agrupar !== "dia");
       const ehHoje = (p) => p.inicio <= x.hoje && p.fim >= x.hoje;
       const ouTraco = (v) => (v ? dinheiro(v) : null);
+      // Agrupado, o período mostra também o pior dia de dentro dele: o saldo
+      // do fim da semana pode ser positivo e a terça ter ficado no vermelho.
+      const piorDentro = (p) => (x.agrupar !== "dia" && p.menor_saldo < 0 ? ` · faltou em ${dataBr(p.primeiro_negativo).slice(0, 5)} (pior: ${reaisCurtos(p.menor_saldo)} em ${dataBr(p.menor_saldo_dia).slice(0, 5)})` : "");
       const linhaDo = (p) => ({
-        classe: p.saldo < 0 ? "linha-perigo" : ehHoje(p) ? "linha-atencao" : null,
+        classe: p.menor_saldo < 0 ? "linha-perigo" : ehHoje(p) ? "linha-atencao" : null,
         celulas: [
-          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}`,
+          `${rotuloDoPeriodo(p)}${ehHoje(p) ? " · hoje" : ""}${piorDentro(p)}`,
           ouTraco(p.entradas),
           ouTraco(p.entradas_previstas),
           ouTraco(p.saidas),
@@ -391,6 +412,7 @@ export async function fluxoDeCaixa(raiz, ctx) {
           detalhe: [
             [rotuloDoPeriodo(p), true],
             [`Saldo: ${dinheiro(p.saldo)}`, true],
+            x.agrupar !== "dia" && p.menor_saldo < p.saldo ? [`Pior dia: ${dataBr(p.menor_saldo_dia).slice(0, 5)} (${dinheiro(p.menor_saldo)})`] : null,
             p.entradas || p.entradas_previstas ? [`Entradas: ${dinheiro(p.entradas + p.entradas_previstas)}${p.entradas_previstas ? " (prevista)" : ""}`] : null,
             p.saidas || p.saidas_previstas ? [`Saídas: ${dinheiro(p.saidas + p.saidas_previstas)}${p.saidas_previstas ? " (prevista)" : ""}`] : null,
           ].filter(Boolean),
@@ -406,15 +428,20 @@ export async function fluxoDeCaixa(raiz, ctx) {
       titulo: "Fluxo de caixa",
       periodo: `${dataBr(x.de)} a ${dataBr(x.ate)}`,
       selos: [
-        { valor: dinheiro(x.saldo_inicial), rotulo: "saldo no início" },
+        { valor: dinheiro(x.saldo_inicial), rotulo: x.abertura_prevista ? "saldo previsto no início" : "saldo no início" },
         { valor: dinheiro(x.saldo_final), rotulo: "saldo no fim", ruim: x.saldo_final < 0 },
         { valor: x.menor_saldo ? dinheiro(x.menor_saldo.saldo) : "—", rotulo: x.menor_saldo ? `pior dia (${dataBr(x.menor_saldo.dia).slice(0, 5)})` : "pior dia", ruim: (x.menor_saldo?.saldo ?? 0) < 0 },
       ],
       secoes: [
         {
           colunas: [{ rotulo: "Período" }, { rotulo: "Entrou", num: true }, { rotulo: "Vai entrar", num: true }, { rotulo: "Saiu", num: true }, { rotulo: "Vai sair", num: true }, { rotulo: "Saldo", num: true }],
-          linhas: x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || x.agrupar !== "dia").map((p) => ({ destaque: p.saldo < 0, celulas: [rotuloDoPeriodo(p), dinheiro(p.entradas), dinheiro(p.entradas_previstas), dinheiro(p.saidas), dinheiro(p.saidas_previstas), dinheiro(p.saldo)] })),
-          nota: x.atrasado_pagar ? `O que venceu e não foi pago (${dinheiro(x.atrasado_pagar)}) está contado para hoje.` : null,
+          linhas: x.periodos.filter((p) => p.entradas || p.saidas || p.entradas_previstas || p.saidas_previstas || x.agrupar !== "dia").map((p) => ({ destaque: p.menor_saldo < 0, celulas: [`${rotuloDoPeriodo(p)}${x.agrupar !== "dia" && p.menor_saldo < 0 ? ` (pior dia ${dataBr(p.menor_saldo_dia).slice(0, 5)}: ${dinheiro(p.menor_saldo)})` : ""}`, dinheiro(p.entradas), dinheiro(p.entradas_previstas), dinheiro(p.saidas), dinheiro(p.saidas_previstas), dinheiro(p.saldo)] })),
+          nota: [
+            x.atrasado_pagar ? `A pagar vencido (${dinheiro(x.atrasado_pagar)}) está contado para hoje.` : null,
+            x.a_cobrar ? `A receber vencido (${dinheiro(x.a_cobrar)}) NÃO está na previsão: é o que há para cobrar.` : null,
+            x.abertura_prevista ? `O saldo do início é previsto (hoje, realizado: ${dinheiro(x.saldo_realizado_hoje)}).` : null,
+            "Recebimentos futuros estão na data combinada: são previsão, não garantia.",
+          ].filter(Boolean).join(" "),
         },
       ],
       arquivo: "fluxo-de-caixa",

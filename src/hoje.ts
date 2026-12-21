@@ -440,17 +440,17 @@ export async function hojeDaCasa(params: {
   pendencia("financeiro", "caixa", async () => {
     const { fluxoDeCaixa } = await import("./financeiroFluxo.js");
     const f = await fluxoDeCaixa({ venueId: venue.id, timezone: fuso, de: dia, ate: somarDiasIso(dia!, 30) });
-    const neg = f.primeiro_negativo;
+    // A mesma frase do painel: o que pode faltar (previsão) ou o que já
+    // faltou (realizado), e o que há para cobrar — que não entrou na conta.
+    const aviso = f.aviso;
     return {
       id: "caixa-negativo",
       modulo: "financeiro",
-      titulo: "O caixa vai ficar negativo",
-      quantidade: neg ? 1 : 0,
-      detalhe: neg
-        ? `Em ${neg.dia.split("-").reverse().join("/")}: ${neg.saldo.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}, pelo que vence e pelo que está para entrar.`
-        : "",
+      titulo: aviso?.tipo === "ja_negativo" ? "O caixa está negativo" : "O caixa pode ficar negativo",
+      quantidade: aviso ? 1 : 0,
+      detalhe: aviso ? aviso.titulo : "",
       destino: "fin-fluxo",
-      urgente: Boolean(neg && neg.dia <= somarDiasIso(dia!, 7)),
+      urgente: Boolean(aviso && (aviso.tipo === "ja_negativo" || aviso.dia <= somarDiasIso(dia!, 7))),
     };
   });
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aVencer, inicioDaSemana, montarFluxo, montarResultado, type CategoriaDoResultado } from "./financeiroFluxo.js";
+import { aVencer, avisoDoCaixa, inicioDaSemana, montarFluxo, montarResultado, type CategoriaDoResultado } from "./financeiroFluxo.js";
 
 const contas = [
   { id: "banco", saldo_inicial: 1000, saldo_inicial_em: "2026-10-01" },
@@ -145,4 +145,128 @@ test("a vencer: atrasado, hoje, 7 e 30 dias", () => {
   );
   assert.deepEqual(v.pagar, { atrasado: 10, hoje: 20, proximos_7: 30, proximos_30: 70 });
   assert.equal(v.receber.proximos_7, 5);
+});
+
+// ============================================================
+// A2 — previsão conservadora (cenário do documento de correções)
+// Hoje 20/12/2026; R$ 2.000 em 01/12; R$ 5.000 a receber vencidos em 10/12;
+// R$ 4.000 a pagar em 21/12.
+// ============================================================
+const contaA2 = [{ id: "banco", saldo_inicial: 2000, saldo_inicial_em: "2026-12-01" }];
+const receberVencido = { tipo: "receber" as const, conta_id: "banco", vencimento: "2026-12-10", valor: 5000 };
+const pagarAmanha = { tipo: "pagar" as const, conta_id: "banco", vencimento: "2026-12-21", valor: 4000 };
+const fluxoA2 = (extra: Partial<Parameters<typeof montarFluxo>[0]> = {}) =>
+  montarFluxo({ contas: contaA2, pagos: [], abertos: [receberVencido, pagarAmanha], transferencias: [], de: "2026-12-20", ate: "2026-12-31", hoje: "2026-12-20", agrupar: "dia", ...extra });
+
+test("A2: recebimento vencido fica fora da previsão e vai para 'a cobrar'", () => {
+  const f = fluxoA2();
+  assert.equal(f.saldo_realizado_hoje, 2000);
+  assert.equal(f.a_cobrar, 5000);
+  assert.equal(f.atrasado_receber, 5000);
+  assert.deepEqual(f.primeiro_negativo, { dia: "2026-12-21", saldo: -2000 });
+  const dia = (d: string) => f.periodos.find((p) => p.inicio === d)!;
+  assert.equal(dia("2026-12-20").entradas_previstas, 0);
+  assert.equal(dia("2026-12-21").saldo, -2000);
+  assert.equal(f.ja_negativo, false);
+});
+
+test("A2: a mensagem diz o que pode faltar e o que há para cobrar", () => {
+  const aviso = avisoDoCaixa(fluxoA2())!;
+  assert.equal(aviso.tipo, "previsao");
+  assert.equal(aviso.titulo, "Amanhã podem faltar R$ 2.000. Há R$ 5.000 em atraso para cobrar.");
+});
+
+test("A2: período futuro leva a previsão até a véspera na abertura, uma vez", () => {
+  const f = fluxoA2({ de: "2026-12-22", ate: "2026-12-24" });
+  assert.equal(f.saldo_inicial, -2000);
+  assert.equal(f.abertura_prevista, true);
+  assert.equal(f.previsto_na_abertura, -4000);
+  assert.equal(f.saldo_final, -2000);
+  assert.equal(f.periodos.reduce((t, p) => t + p.saidas_previstas, 0), 0);
+});
+
+test("A2: depois da baixa dos R$ 5.000 hoje, nada é contado duas vezes", () => {
+  const f = montarFluxo({
+    contas: contaA2,
+    pagos: [{ tipo: "receber", conta_id: "banco", pago_em: "2026-12-20", valor_pago: 5000, valor: 5000 }],
+    abertos: [pagarAmanha],
+    transferencias: [],
+    de: "2026-12-20",
+    ate: "2026-12-31",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+  assert.equal(f.saldo_realizado_hoje, 7000);
+  assert.equal(f.a_cobrar, 0);
+  assert.equal(f.periodos.find((p) => p.inicio === "2026-12-21")!.saldo, 3000);
+  assert.equal(f.primeiro_negativo, null);
+  assert.equal(avisoDoCaixa(f), null);
+});
+
+test("A2: dívida atrasada de R$ 300 sai hoje na previsão", () => {
+  const f = fluxoA2({ abertos: [receberVencido, pagarAmanha, { tipo: "pagar", conta_id: "banco", vencimento: "2026-12-15", valor: 300 }] });
+  assert.equal(f.periodos.find((p) => p.inicio === "2026-12-20")!.saldo, 1700);
+  assert.equal(f.periodos.find((p) => p.inicio === "2026-12-21")!.saldo, -2300);
+  assert.equal(f.saldo_realizado_hoje, 2000);
+  assert.equal(f.atrasado_pagar, 300);
+});
+
+test("A2: período encerrado mostra só o realizado", () => {
+  const f = montarFluxo({
+    contas: contaA2,
+    pagos: [{ tipo: "pagar", conta_id: "banco", pago_em: "2026-12-05", valor_pago: 500, valor: 500 }],
+    abertos: [receberVencido, { tipo: "pagar", conta_id: "banco", vencimento: "2026-12-08", valor: 999 }],
+    transferencias: [],
+    de: "2026-12-01",
+    ate: "2026-12-10",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+  });
+  assert.equal(f.saldo_final, 1500);
+  assert.equal(f.periodos.reduce((t, p) => t + p.entradas_previstas + p.saidas_previstas, 0), 0);
+  assert.equal(f.abertura_prevista, false);
+});
+
+test("A2: agrupado por semana, o pior dia e o primeiro déficit continuam visíveis", () => {
+  const f = montarFluxo({
+    contas: contaA2,
+    pagos: [],
+    abertos: [pagarAmanha, { tipo: "receber", conta_id: "banco", vencimento: "2026-12-26", valor: 6000 }],
+    transferencias: [],
+    de: "2026-12-21",
+    ate: "2026-12-27",
+    hoje: "2026-12-20",
+    agrupar: "semana",
+  });
+  // A semana termina positiva (4.000), mas na segunda 21/12 faltaram 2.000.
+  assert.equal(f.periodos.length, 1);
+  assert.equal(f.periodos[0]!.saldo, 4000);
+  assert.equal(f.periodos[0]!.menor_saldo, -2000);
+  assert.equal(f.periodos[0]!.menor_saldo_dia, "2026-12-21");
+  assert.equal(f.periodos[0]!.primeiro_negativo, "2026-12-21");
+  assert.deepEqual(f.primeiro_negativo, { dia: "2026-12-21", saldo: -2000 });
+});
+
+test("A2: conta já negativa de fato é dito como fato, não como previsão", () => {
+  const f = montarFluxo({ contas: [{ id: "banco", saldo_inicial: -150, saldo_inicial_em: "2026-12-01" }], pagos: [], abertos: [], transferencias: [], de: "2026-12-20", ate: "2026-12-25", hoje: "2026-12-20", agrupar: "dia" });
+  const aviso = avisoDoCaixa(f)!;
+  assert.equal(aviso.tipo, "ja_negativo");
+  assert.match(aviso.titulo, /já está negativo: −R\$ 150/);
+});
+
+test("A2: banco escolhido — transferência entra e a conta dos outros não", () => {
+  const f = montarFluxo({
+    contas: [...contaA2, { id: "caixa", saldo_inicial: 100, saldo_inicial_em: "2026-12-01" }],
+    pagos: [],
+    abertos: [pagarAmanha, { tipo: "receber", conta_id: "caixa", vencimento: "2026-12-10", valor: 70 }],
+    transferencias: [{ de_conta_id: "caixa", para_conta_id: "banco", valor: 50, dia: "2026-12-19" }],
+    de: "2026-12-22",
+    ate: "2026-12-24",
+    hoje: "2026-12-20",
+    agrupar: "dia",
+    contaId: "banco",
+  });
+  assert.equal(f.saldo_inicial, 2000 + 50 - 4000);
+  assert.equal(f.a_cobrar, 0);
+  assert.equal(f.saldo_realizado_hoje, 2050);
 });

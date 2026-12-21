@@ -72,11 +72,20 @@ function chaveDoPeriodo(iso: string, agrupar: Agrupamento) {
  * O fluxo é feito dia a dia por dentro (o alerta de "fica negativo" precisa
  * do dia exato) e agrupado por semana ou mês só para mostrar.
  *
- * - Realizado: o que foi pago ou recebido (pela data do pagamento).
- * - Previsto: o que está em aberto, pela data do vencimento; o que já
- *   venceu e não foi pago entra HOJE — ainda vai sair (ou entrar).
- * - Transferência só conta quando se olha UMA conta: no total da casa,
- *   o dinheiro só mudou de lugar.
+ * - Realizado: o que foi pago ou recebido (pela data do pagamento). O saldo
+ *   realizado de hoje vem só daqui.
+ * - Previsto: o que está em aberto, pela data do vencimento.
+ *   · A PAGAR já vencido entra HOJE — ainda vai sair.
+ *   · A RECEBER já vencido NÃO entra na previsão: vai para "a cobrar". Conta
+ *     atrasada do cliente não é dinheiro com data; contar com ela é o que
+ *     fazia o fluxo dizer que sobrava quando ia faltar. Entra quando for
+ *     recebida (baixa). O vencimento original não é alterado.
+ *   · A receber futuro entra na data prevista, como previsão — não garantia.
+ * - Período que começa depois de hoje: o saldo de abertura leva junto o que
+ *   está previsto entre hoje e a véspera do início (uma vez só), e o retorno
+ *   diz que essa abertura é projetada, não realizada.
+ * - Transferência só conta quando se olha UMA conta: no total da casa, o
+ *   dinheiro só mudou de lugar.
  * - Movimento antes do dia do saldo inicial da conta já está dentro dele.
  */
 export function montarFluxo(params: {
@@ -95,47 +104,73 @@ export function montarFluxo(params: {
   const abertura = new Map(contas.map((x) => [x.id, x.saldo_inicial_em]));
   const valeNaConta = (conta: string | null, dia: string) => conta !== null && abertura.has(conta) && dia >= abertura.get(conta)!;
 
-  // Movimento realizado por dia (centavos, + entra / − sai).
-  let saldoInicial = contas.reduce((s, x) => s + c(x.saldo_inicial), 0);
+  // Tudo em centavos (+ entra / − sai).
+  const saldoDasContas = contas.reduce((s, x) => s + c(x.saldo_inicial), 0);
+  let saldoInicial = saldoDasContas;
+  let realizadoHoje = saldoDasContas;
   const entra = new Map<string, number>();
   const sai = new Map<string, number>();
   const entraPrev = new Map<string, number>();
   const saiPrev = new Map<string, number>();
   const somar = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 
+  const realizado = (dia: string, v: number, sinal: 1 | -1) => {
+    if (dia <= hoje) realizadoHoje += sinal * v;
+    if (dia < de) saldoInicial += sinal * v;
+    else if (dia <= ate) somar(sinal > 0 ? entra : sai, dia, v);
+  };
   for (const p of params.pagos) {
     if (!p.pago_em || !valeNaConta(p.conta_id, p.pago_em)) continue;
-    const v = c(p.valor_pago ?? p.valor);
-    if (p.pago_em < de) saldoInicial += p.tipo === "receber" ? v : -v;
-    else if (p.pago_em <= ate) somar(p.tipo === "receber" ? entra : sai, p.pago_em, v);
+    realizado(p.pago_em, c(p.valor_pago ?? p.valor), p.tipo === "receber" ? 1 : -1);
   }
   if (params.contaId) {
     for (const t of params.transferencias) {
-      const v = c(t.valor);
       for (const [conta, sinal] of [[t.para_conta_id, 1], [t.de_conta_id, -1]] as const) {
-        if (!valeNaConta(conta, t.dia)) continue;
-        if (t.dia < de) saldoInicial += sinal * v;
-        else if (t.dia <= ate) somar(sinal > 0 ? entra : sai, t.dia, v);
+        if (valeNaConta(conta, t.dia)) realizado(t.dia, c(t.valor), sinal);
       }
     }
   }
+
   let atrasadoPagar = 0;
-  let atrasadoReceber = 0;
+  let aCobrar = 0;
+  let previstoNaAbertura = 0;
   for (const a of params.abertos) {
     if (params.contaId && a.conta_id !== params.contaId) continue;
     const v = c(a.valor);
-    // O atrasado vai para hoje: é dinheiro que ainda vai sair.
-    const dia = a.vencimento < hoje ? hoje : a.vencimento;
-    if (a.vencimento < hoje) {
-      if (a.tipo === "pagar") atrasadoPagar += v;
-      else atrasadoReceber += v;
+    const atrasado = a.vencimento < hoje;
+    if (atrasado && a.tipo === "receber") {
+      aCobrar += v;
+      continue;
     }
-    if (dia < de || dia > ate) continue;
-    somar(a.tipo === "receber" ? entraPrev : saiPrev, dia, v);
+    if (atrasado) atrasadoPagar += v;
+    // O que vai sair: o atrasado sai hoje; o resto, no vencimento.
+    const dia = atrasado ? hoje : a.vencimento;
+    const sinal = a.tipo === "receber" ? 1 : -1;
+    if (dia < de) {
+      // Só acontece com período que começa depois de hoje: a previsão até
+      // a véspera entra na abertura, uma vez.
+      saldoInicial += sinal * v;
+      previstoNaAbertura += sinal * v;
+      continue;
+    }
+    if (dia > ate) continue;
+    somar(sinal > 0 ? entraPrev : saiPrev, dia, v);
   }
 
+  type Periodo = {
+    inicio: string;
+    fim: string;
+    entradas: number;
+    saidas: number;
+    entradas_previstas: number;
+    saidas_previstas: number;
+    saldo: number;
+    menor_saldo: number;
+    menor_saldo_dia: string;
+    primeiro_negativo: string | null;
+  };
   const dias = Math.min(diasEntre(de, ate), 400);
-  const periodos = new Map<string, { inicio: string; fim: string; entradas: number; saidas: number; entradas_previstas: number; saidas_previstas: number; saldo: number; menor_saldo: number }>();
+  const periodos = new Map<string, Periodo>();
   let saldo = saldoInicial;
   let primeiroNegativo: { dia: string; saldo: number } | null = null;
   let menor: { dia: string; saldo: number } | null = null;
@@ -149,14 +184,21 @@ export function montarFluxo(params: {
     if (dia >= hoje && saldo < 0 && !primeiroNegativo) primeiroNegativo = { dia, saldo: r(saldo) };
     if (dia >= hoje && (!menor || saldo < menor.saldo)) menor = { dia, saldo };
     const k = chaveDoPeriodo(dia, params.agrupar);
-    const per = periodos.get(k) ?? { inicio: dia, fim: dia, entradas: 0, saidas: 0, entradas_previstas: 0, saidas_previstas: 0, saldo: 0, menor_saldo: saldo };
+    // Agrupado por semana ou mês, o pior dia e o primeiro déficit de dentro
+    // do período continuam visíveis: o saldo do fim da semana esconde a
+    // terça em que faltou.
+    const per = periodos.get(k) ?? { inicio: dia, fim: dia, entradas: 0, saidas: 0, entradas_previstas: 0, saidas_previstas: 0, saldo: 0, menor_saldo: saldo, menor_saldo_dia: dia, primeiro_negativo: null };
     per.fim = dia;
     per.entradas += e;
     per.saidas += s;
     per.entradas_previstas += ep;
     per.saidas_previstas += sp;
     per.saldo = saldo;
-    per.menor_saldo = Math.min(per.menor_saldo, saldo);
+    if (saldo < per.menor_saldo) {
+      per.menor_saldo = saldo;
+      per.menor_saldo_dia = dia;
+    }
+    if (saldo < 0 && !per.primeiro_negativo) per.primeiro_negativo = dia;
     periodos.set(k, per);
   }
 
@@ -166,12 +208,20 @@ export function montarFluxo(params: {
     hoje,
     agrupar: params.agrupar,
     saldo_inicial: r(saldoInicial),
+    // A abertura leva previsão quando o período começa depois de hoje.
+    abertura_prevista: de > hoje,
+    previsto_na_abertura: r(previstoNaAbertura),
+    // O que de fato está no banco hoje: só movimento realizado.
+    saldo_realizado_hoje: r(realizadoHoje),
+    ja_negativo: realizadoHoje < 0,
     saldo_final: r(saldo),
     // O menor saldo daqui para frente (no período): é o dia de mais aperto.
     menor_saldo: menor ? { dia: menor.dia, saldo: r(menor.saldo) } : null,
     primeiro_negativo: primeiroNegativo,
     atrasado_pagar: r(atrasadoPagar),
-    atrasado_receber: r(atrasadoReceber),
+    // A receber vencido, FORA da previsão: o que há para cobrar.
+    atrasado_receber: r(aCobrar),
+    a_cobrar: r(aCobrar),
     periodos: [...periodos.values()].map((p) => ({
       inicio: p.inicio,
       fim: p.fim,
@@ -181,7 +231,45 @@ export function montarFluxo(params: {
       saidas_previstas: r(p.saidas_previstas),
       saldo: r(p.saldo),
       menor_saldo: r(p.menor_saldo),
+      menor_saldo_dia: p.menor_saldo_dia,
+      primeiro_negativo: p.primeiro_negativo,
     })),
+  };
+}
+
+export type Fluxo = ReturnType<typeof montarFluxo>;
+
+/** "R$ 2.000" (sem centavos quando redondo) ou "R$ 1.234,56". */
+export function reaisFalados(v: number): string {
+  const centavos = Math.round(Math.abs(v) * 100) % 100 !== 0;
+  return Math.abs(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: centavos ? 2 : 0, maximumFractionDigits: 2 }).replace(/\u00a0/g, " ");
+}
+
+/**
+ * O aviso do caixa, em uma frase, para o painel, o fluxo e a tela Hoje.
+ * Separa o que JÁ está negativo (realizado) do que PODE faltar (previsão), e
+ * lembra o que há para cobrar — que não entrou na conta.
+ */
+export function avisoDoCaixa(f: Pick<Fluxo, "hoje" | "ja_negativo" | "saldo_realizado_hoje" | "primeiro_negativo" | "a_cobrar" | "atrasado_pagar">) {
+  const cobrar = f.a_cobrar > 0 ? ` Há ${reaisFalados(f.a_cobrar)} em atraso para cobrar.` : "";
+  if (f.ja_negativo) {
+    return {
+      tipo: "ja_negativo" as const,
+      dia: f.hoje,
+      titulo: `O caixa já está negativo: ${reaisFalados(f.saldo_realizado_hoje).replace("R$", "−R$")}.`,
+      detalhe: `É o que já saiu e entrou de fato nas contas, não previsão.${cobrar}`,
+      a_cobrar: f.a_cobrar,
+    };
+  }
+  const neg = f.primeiro_negativo;
+  if (!neg) return null;
+  const quando = neg.dia === f.hoje ? "Hoje" : neg.dia === somarDias(f.hoje, 1) ? "Amanhã" : `Em ${neg.dia.slice(8, 10)}/${neg.dia.slice(5, 7)}`;
+  return {
+    tipo: "previsao" as const,
+    dia: neg.dia,
+    titulo: `${quando} podem faltar ${reaisFalados(neg.saldo)}.${cobrar}`,
+    detalhe: `Previsão pelo que vence${f.atrasado_pagar > 0 ? " (o que já venceu e não foi pago conta para hoje)" : ""} e pelo que está para entrar na data combinada. Recebimento atrasado não entra até ser recebido.`,
+    a_cobrar: f.a_cobrar,
   };
 }
 
@@ -204,8 +292,10 @@ export async function fluxoDeCaixa(params: { venueId: string; timezone: string; 
   if (diasEntre(de, ate) > 400) throw new ErroDoFinanceiro(400, "O período vai até 400 dias.");
   const agrupar: Agrupamento = params.agrupar === "semana" || params.agrupar === "mes" ? params.agrupar : "dia";
   const dados = await lerTudo(params.venueId);
+  const fluxo = montarFluxo({ ...dados, de, ate, hoje, agrupar, contaId: params.contaId && /^[0-9a-f-]{36}$/i.test(params.contaId) ? params.contaId : null });
   return {
-    ...montarFluxo({ ...dados, de, ate, hoje, agrupar, contaId: params.contaId && /^[0-9a-f-]{36}$/i.test(params.contaId) ? params.contaId : null }),
+    ...fluxo,
+    aviso: avisoDoCaixa(fluxo),
     contas: dados.contas.filter((x: { ativo: boolean }) => x.ativo).map((x: { id: string; nome: string }) => ({ id: x.id, nome: x.nome })),
   };
 }
@@ -368,11 +458,13 @@ export async function painelFinanceiro(params: { venueId: string; timezone: stri
   return {
     mes,
     hoje,
-    // O que já foi pago e recebido hoje conta no saldo de hoje.
-    saldo_hoje: r(c(fluxo.saldo_inicial) + c(fluxo.periodos[0]?.entradas) - c(fluxo.periodos[0]?.saidas)),
+    // Só o realizado: o que já foi pago e recebido, até hoje.
+    saldo_hoje: fluxo.saldo_realizado_hoje,
     saldo_em_30_dias: fluxo.saldo_final,
     menor_saldo_30_dias: fluxo.menor_saldo,
     primeiro_negativo: fluxo.primeiro_negativo,
+    a_cobrar: fluxo.a_cobrar,
+    aviso_do_caixa: avisoDoCaixa(fluxo),
     a_vencer: aVencer(dados.abertos, hoje),
     resultado,
     vendas_do_mes: r(vendasPorMes.get(mes) ?? 0),
