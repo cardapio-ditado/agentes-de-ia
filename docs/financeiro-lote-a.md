@@ -3,7 +3,7 @@
 Branch `financeiro-lote-a`, criada a partir de `ba58b15` (a referência do documento).
 **Sem merge, sem deploy de produção, sem mudança no banco.** No banco, só foram feitas leituras (esquema e contagens). A branch está no GitHub só para revisão; o envio gera apenas uma prévia da Vercel, protegida por login.
 
-O **lote A.1** (correções da revisão independente) está [no fim deste relatório](#lote-a1--correções-complementares-da-revisão-independente).
+O **lote A.1** (correções da revisão independente) e o **lote A.2** (data operacional e saldo inicial) estão no fim deste relatório.
 
 | Commit | Tema |
 |---|---|
@@ -306,3 +306,130 @@ Cada commit foi testado sozinho, numa cópia limpa da branch:
 ## Como reverter o A.1
 
 Basta não juntar a branch. Depois de juntar, dá para desfazer com `git revert` na ordem `d6f5d0f`, `119a5dd`, `ed852a0`, `c596352`, `f37e1e9`, `33bf833`. Não há migração.
+
+---
+
+# Lote A.2 — data operacional e saldo inicial
+
+Mesma branch, commits em cima de `5c28476`, um por item. Em cada item, o teste que mostra o defeito foi escrito antes e falhou com o código antigo.
+
+| Commit | Item |
+|---|---|
+| `3cf803c` | 1 — caixa automático e conta nova levam o dia da casa |
+| `3b6a0d0` | 2 — movimento antes do início da conta pede decisão, antes de gravar |
+| `a7a289d` | 3 — conta que começa depois de hoje é avisada mesmo com saldo zero |
+| `79f98e4` | 4 — PDF do fluxo diário mostra os dias que só têm ajuste |
+| `76d8b76` | 5 — selos do prime cost estimado falam em referência |
+
+Nenhuma migração. Nenhum dado alterado; o registro do Miguelzin continua como está.
+
+## Verificação, commit por commit (cópia limpa da branch)
+
+| Commit | `npm test` | typecheck | lint |
+|---|---|---|---|
+| `5c28476` (fim do A.1) | 1033, 0 falhas | 0 erros | 0 erros, 230 avisos |
+| `3cf803c` | 1037, 0 falhas | 0 erros | 0 erros, 231 avisos |
+| `3b6a0d0` | 1050, 0 falhas | 0 erros | 0 erros, 232 avisos |
+| `a7a289d` | 1052, 0 falhas | 0 erros | 0 erros, 232 avisos |
+| `79f98e4` | 1054, 0 falhas | 0 erros | 0 erros, 232 avisos |
+| `76d8b76` | 1055, 0 falhas | 0 erros | 0 erros, 232 avisos |
+
+`npm run build`: ok. Os dois avisos novos de lint são de complexidade (o PostgREST falso dos testes e a montagem do aviso no fluxo).
+
+**Teste com expectativa alterada:** um só. No A.1, "o saldo futuro entra no seu dia…" comparava o aviso campo a campo. Agora o aviso traz o campo novo `antes_da_abertura` (zerado nesse cenário). Os valores antigos são os mesmos.
+
+**Testes no "banco":** `src/postgrestFalso.ts` é um PostgREST de mentira, no próprio computador e só para testes. Com ele, `src/financeiro.loteA2.banco.test.ts` prova o que é gravado e o que **não** é, sem tocar em banco nenhum.
+
+## 1 — Data da criação automática do caixa
+
+**Confirmado (leitura no banco):**
+- o banco roda em UTC (`TimeZone = UTC`);
+- o padrão de `fin_contas.saldo_inicial_em` é `CURRENT_DATE`;
+- o "Caixa da casa" do Miguelzin foi criado em `2026-12-21 01:25:17 UTC`, que são **20/12 às 21h25 em Cuiabá**;
+- `garantirPadroes` não informava o dia, então a conta nasceu com saldo de "amanhã" (21/12).
+
+O mesmo acontece com qualquer casa que abra o Financeiro pela primeira vez depois das 20h no horário de Cuiabá.
+
+**Correção:**
+- `contaPadraoDoCaixa(fuso, agora)` grava o dia explícito, no fuso da casa;
+- `garantirPadroes` recebe o fuso;
+- em `salvarCadastro`, conta **nova** sem dia do saldo recebe hoje na casa (`comDataDoSaldo`). A tela já mandava o dia; a regra protege as outras entradas.
+
+| Teste | Antes | Depois |
+|---|---|---|
+| Criação às 01h25 UTC de 21/12 (Cuiabá) | sem dia: o banco põe 21/12 | 20/12 |
+| Mesma hora em São Paulo / Lisboa | — | 20/12 / 21/12 |
+| Caixa criado sozinho, no PostgREST falso | dia ausente no insert | dia da casa no insert |
+| Conta nova sem dia, no PostgREST falso | dia ausente no insert | dia da casa no insert |
+
+## 2 — Movimento antes do início da conta
+
+Cenário da revisão: hoje é 20/12; o caixa tem R$ 0 a partir de 21/12; foi feito um pagamento de R$ 350 em 20/12.
+- **Antes:** era gravado e ficava fora do saldo, sem aviso.
+- **Depois:** o servidor recusa **antes de gravar**, com status 409 e o código `antes_da_abertura`. A mensagem é: "O movimento é de 20/12, mas a conta Caixa da casa começa em 21/12 (dia do saldo inicial): ele não entra no saldo dela. Corrija o dia do saldo inicial em Cadastros do financeiro ou escolha outra conta. Se o saldo inicial já inclui esse movimento, confirme para gravar assim mesmo."
+- Com `confirmar_antes_da_abertura`, grava. O fluxo continua deixando de fora o que vem antes da abertura. Assim, o saldo inicial histórico que já inclui movimentos anteriores continua certo, e há teste para isso.
+
+| Caminho (testado no PostgREST falso) | Antes | Depois |
+|---|---|---|
+| Baixa | gravava | 409 e **nenhuma** gravação; confirmada, grava |
+| Pagamento na hora (`ja_pago`) | gravava | 409 **antes do insert**: nenhuma conta fica em aberto |
+| Pagamento na hora **sem conta** | criava a conta em aberto e depois falhava a baixa | recusado antes do insert |
+| Transferência (confere as duas contas) | gravava | 409 sem gravar; no dia da abertura, grava |
+| Trocar a conta de um pagamento já feito | gravava | 409 sem gravar |
+| Conciliação (linha criar ou baixar) | gravava | volta como problema, sem gravar, sugerindo corrigir o dia ou marcar "Ignorar" |
+
+**Na tela:**
+- a dica aparece no formulário assim que o dia cai antes do início da conta. Vale para a baixa, o "já está pago", a edição de conta paga e a transferência. Exemplo: "Caixa da casa começa em 21/12 (dia do saldo inicial). Um movimento em 20/12 não entra no saldo dela: troque a conta ou corrija o dia do saldo inicial…";
+- se mesmo assim a pessoa salvar, ela escolhe entre "gravar assim mesmo" e voltar;
+- o botão volta a funcionar quando ela desiste. Isso corrigiu também a confirmação de categoria do A.1, que deixava o botão travado.
+
+## 3 — Aviso de conta futura, também com saldo zero
+
+- **Antes:** só avisava com saldo diferente de zero, e só no fluxo.
+- **Depois:**
+  - `contas_com_saldo_futuro` inclui contas com R$ 0;
+  - cada conta traz `antes_da_abertura { quantidade, valor }`: pagamentos e transferências com data anterior ao início, que estão fora do saldo;
+  - a faixa aparece **no fluxo e no painel**. Exemplo: "Caixa da casa começa em 21/12, depois de hoje. Já há 1 movimento antes desse dia (−R$ 350,00) fora do saldo.";
+  - a faixa fica em tom de alerta quando há movimento de fora e tem o botão Corrigir;
+  - em Cadastros, a lista de contas mostra a etiqueta "começa depois de hoje".
+- Nada é corrigido sozinho.
+- **No banco (leitura, 21/12):** nenhum pagamento nem transferência tem data anterior ao início da sua conta. A conta do Miguelzin não esconde nada, e a partir de 21/12 já não é futura.
+
+## 4 — PDF do fluxo
+
+- **Antes:** o filtro do PDF ignorava `p.ajustes`. Exemplo: a conta B entrando em 23/12 e uma transferência para ela em 21/12, sem outros movimentos. A tela mostrava 21/12 e 23/12, e o PDF saía com a **tabela vazia**.
+- **Depois:** a tela e o PDF usam a mesma regra (`periodosComMovimento`, em `public/js/financeiroRegras.js`, testada no servidor).
+  - A linha diz "saldo inicial / transferência: R$ …".
+  - A nota do PDF explica que o ajuste muda o saldo, mas não é entrada nem saída.
+
+## 5 — Selos do prime cost estimado
+
+| Faixa | Antes | Depois |
+|---|---|---|
+| até 60% | Saudável | Dentro da referência estimada |
+| 60% a 65% | No limite | Atenção |
+| acima de 65% | Alto | Acima da referência estimada |
+
+O texto do card agora diz qual é a referência usada ("até 60%; entre 60% e 65%, atenção"), e não "costuma ser saudável".
+
+## Decisões do A.2 (para validar)
+
+1. **Confirmação, não proibição.** O movimento antes do início da conta pode ser gravado se a pessoa confirmar. Esse é o caso legítimo do saldo inicial que já inclui o movimento. Sem confirmação, nada é gravado. A pergunta usa a caixa de confirmação do navegador (OK e Cancelar), com o texto dizendo o que cada botão faz.
+2. **Aviso de movimentos fora do saldo só para conta que começa depois de hoje.** Em conta antiga, um movimento anterior ao início costuma ser justamente o histórico que o saldo inicial já inclui, e avisar seria ruído. A trava do item 2 vale para tudo o que é novo.
+3. **Mudar o dia do saldo inicial de uma conta existente para depois de movimentos já gravados** não é conferido neste lote. Pode esconder movimentos, como o item 2, e fica proposto como complemento: avisar quantos movimentos ficariam de fora antes de salvar.
+4. **Prévia da conciliação:** a linha anterior ao início é barrada só na confirmação (volta como problema). Marcar essas linhas já na leitura do extrato fica como melhoria.
+
+## Verificação de tela do A.2 (dados sintéticos)
+
+- Telas conferidas no computador (1366 px) e no celular (390 px), sem erros no console:
+  - painel com a faixa do caixa zerado e do banco B, mais o selo "Atenção" (prime cost de 63%);
+  - fluxo diário de 20 a 31/12;
+  - PDF do fluxo com 21/12 e 23/12;
+  - formulário de baixa do "Gelo" no caixa que começa em 21/12, com a dica aparecendo;
+  - lista de contas em Cadastros.
+
+**Pendente (sem ambiente):** banco real de ponta a ponta e o "gravar assim mesmo" clicado de verdade. A confirmação é do navegador, e o envio com a confirmação está coberto pelos testes do servidor.
+
+## Como reverter o A.2
+
+Basta não juntar a branch. Depois de juntar, dá para desfazer com `git revert` na ordem `76d8b76`, `79f98e4`, `a7a289d`, `3b6a0d0`, `3cf803c`. Não há migração.
