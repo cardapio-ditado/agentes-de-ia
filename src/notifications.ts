@@ -223,7 +223,56 @@ async function enviarPorWhatsapp(
   if (!conexao) {
     return { enviado: false, erro: "Nenhum provedor de WhatsApp configurado para esta casa." };
   }
+  // Texto livre pelo oficial só dentro da janela de 24 h. Fora dela a Meta
+  // ACEITA na hora e recusa minutos depois pelo webhook (131047) — e o aviso
+  // morria com as tentativas no teto. Foi assim que o Ditado perdeu as
+  // confirmações de reserva de 02/12 a 27/12: quem reserva pelo link nunca
+  // escreveu para o número oficial. Fora da janela, espera o conector (sem
+  // gastar tentativa), que entrega pelo número do agente em segundos.
+  const ultima = await ultimaMensagemNoOficial(destino, venueId).catch(() => null);
+  if (!textoPodeSairPeloOficial(ultima)) {
+    return {
+      enviado: false,
+      aguardando: true,
+      erro: "Esperando o conector do WhatsApp: fora da janela de 24 h do número oficial.",
+    };
+  }
   return await enviarPelaCloudApi(destino, corpo, conexao);
+}
+
+/** A Meta aceita texto livre até 24 h depois da última mensagem do cliente. Puro, testável. */
+export function textoPodeSairPeloOficial(ultimaDoCliente: Date | null, agora = new Date()): boolean {
+  if (!ultimaDoCliente) return false;
+  // Uma folga de 15 minutos: no limite da janela, melhor esperar o conector.
+  return agora.getTime() - ultimaDoCliente.getTime() < 24 * 3_600_000 - 15 * 60_000;
+}
+
+/**
+ * Quando este número escreveu pela última vez para o número OFICIAL da casa.
+ *
+ * As conversas do oficial guardam o número em dígitos (sem "@"); as do
+ * conector, o jid. Só as primeiras contam para a janela da Meta.
+ */
+async function ultimaMensagemNoOficial(destino: string, venueId?: string | null): Promise<Date | null> {
+  const telefone = normalizarTelefone(destino);
+  if (!telefone || !venueId) return null;
+  const { data: conversas } = await db()
+    .from("conversations")
+    .select("id")
+    .eq("venue_id", venueId)
+    .eq("channel", "whatsapp")
+    .in("external_id", variacoesDoTelefone(telefone));
+  const ids = (conversas ?? []).map((c: { id: string }) => c.id);
+  if (!ids.length) return null;
+  const { data: msg } = await db()
+    .from("messages")
+    .select("created_at")
+    .in("conversation_id", ids)
+    .eq("role", "user")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return msg?.created_at ? new Date(msg.created_at) : null;
 }
 
 /**
@@ -424,10 +473,27 @@ export async function jidConhecidoDoTelefone(
   if (venueId) busca = busca.eq("venue_id", venueId);
   const { data, error } = await busca.order("updated_at", { ascending: false }).limit(200);
   if (error || !data) return null;
+  return escolherJidConhecido(data, candidatos);
+}
 
+/**
+ * A parte pura de `jidConhecidoDoTelefone`: a conversa mais recente com este
+ * número cujo endereço o CONECTOR entende.
+ *
+ * Só serve jid de verdade (com "@"). A conversa do número oficial guarda só
+ * os dígitos ("5565981382139") — é a convenção da Cloud API — e entregar isso
+ * ao WhatsApp Web quebra o envio com "Cannot destructure property 'user' of
+ * 'jidDecode(...)'". Foi o que derrubou TODOS os avisos de reserva nova ao
+ * gestor do Ditado de 01/12 a 28/12: o dono falou com o Zé pelo número
+ * oficial, essa conversa virou a mais recente, e passou a ser "o endereço".
+ */
+export function escolherJidConhecido(
+  conversas: { external_id: string | null; metadata: unknown }[],
+  candidatos: string[],
+): string | null {
   const alvos = new Set(candidatos);
-  for (const conversa of data) {
-    if (!conversa.external_id) continue;
+  for (const conversa of conversas) {
+    if (!conversa.external_id || !conversa.external_id.includes("@")) continue;
     const meta = (conversa.metadata ?? {}) as Record<string, unknown>;
     const contato = typeof meta.contato === "string" ? meta.contato.replace(/\D/g, "") : "";
     const doExternalId = conversa.external_id.split("@")[0]?.replace(/\D/g, "") ?? "";
